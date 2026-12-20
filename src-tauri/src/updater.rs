@@ -86,7 +86,6 @@ pub async fn install_update(window: WebviewWindow, pending: State<'_, Pending>, 
     // Keep the sidecar alive when a download or authentication fails.
     let bytes = candidate.download(|_, _| {}, || {}).await
         .map_err(|_| "Download or signature verification failed.")?;
-    candidate.verify(&bytes).map_err(|_| "Update signature verification failed.")?;
     // Flush/stop the supervised backend before installation, leaving user data
     // outside the app bundle intact. The renderer requires explicit consent.
     window.app_handle().state::<crate::sidecar::Backend>().stop();
