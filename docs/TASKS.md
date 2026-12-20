@@ -108,3 +108,5 @@ Phase 6 SSH onboarding claim (owner request: all three modes, GitHub optional; r
 - Lead: desktop-only REST wiring, audit, system settings handoff, CI and documentation.
 
 Phase 7 installer preparation: owner requests installation without terminal commands. Separate installer-prep worktree from SSH validation; acceptance remains blocked until AX-062 is done and the native packaging/install gates are verified. See [INSTALLER.md](INSTALLER.md).
+
+Phase 6/7 release-integration: native handle-based Windows ACL replacement to address previous SSH CI timeout, installed-payload SSH onboarding smoke test, exact-SHA regression gates and unsigned prerelease publication via explicit tag marker. Prior package validation 50638675899 passed both Windows and Apple Silicon installed payload tests; previous SSH validation 50637850307 cancelled Windows due to timeout. Final status remains pending integrated validation. Automatic updater is a separate signed-update gate.

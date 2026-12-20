@@ -5,7 +5,7 @@ After the native Axon window obtains an authenticated local sidecar connection, 
 ## What is automatic
 
 - Detect trusted system OpenSSH Client and generate an Axon-specific Ed25519 remote identity in native OpenSSH format using the locked cryptography library when first launching with a client present. Retry after installing OpenSSH if missing. Existing identities are reused, never overwritten. A separate GitHub identity is created only after the user chooses Generate GitHub key.
-- Store SSH state outside the agent workspace: Windows `%LOCALAPPDATA%/Axon/ssh`, macOS `~/Library/Application Support/Axon/ssh`. Private directories/files must be current-user-only (Windows ACL, Unix permissions), with linked or unsafe storage rejected. The generated keys are unencrypted for noninteractive SSH; operating-system profile isolation is essential. They are not exported, included in artifacts, or sent to models. Never share the private key; revoke an authorized public key at its destination if the identity is compromised.
+- Store SSH state outside the agent workspace: Windows `%LOCALAPPDATA%/Axon/ssh`, macOS `~/Library/Application Support/Axon/ssh`. Private directories/files must be current-user-only (Windows native handle-based ACL, Unix permissions), with linked or unsafe storage rejected. The generated keys are unencrypted for noninteractive SSH; operating-system profile isolation is essential. They are not exported, included in artifacts, or sent to models. Never share the private key; revoke an authorized public key at its destination if the identity is compromised.
 - The app stores onboarding completion and the saved remote profile, including its pinned host key. The first launch does not log in to external hosts, register a GitHub key, change system services/firewalls, or modify existing `~/.ssh/config`, `authorized_keys`, Git remotes or existing user keys.
 - Setup is resumable, and finishing records only that the user completed the wizard, not that external authentication or inbound connectivity was verified.
 
@@ -41,3 +41,5 @@ uv run --locked pytest -q ssh_e2e
 ```
 
 SSH tests use temporary app data directories, local key generation, offline/mocked network boundaries and a test-only native IPC stub for the real production browser UI. They do not turn on OS Remote Login, expose an inbound port, or contact GitHub. Actual account registration, remote-host authorization and administrator-managed server activation must be checked by the owner on their target devices.
+
+Windows uses in-process Win32 security descriptor APIs to check owner and each allowed ACE on every operation, without PowerShell process startup or a stale ACL cache. Fresh objects receive a protected user-only DACL; existing unsafe permissions are rejected without repair.

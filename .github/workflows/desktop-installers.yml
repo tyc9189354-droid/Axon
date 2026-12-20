@@ -2,7 +2,7 @@ name: Axon desktop installers
 
 on:
   push:
-    branches: [installer-validation]
+    branches: [main, installer-validation, release-validation]
   workflow_dispatch:
 
 permissions:
@@ -77,3 +77,50 @@ jobs:
             src-tauri/target/release/bundle/dmg/*.dmg
           if-no-files-found: error
           compression-level: 0
+
+  distribution:
+    name: Verify distribution assets
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: Axon-*
+          path: release-input
+      - name: Prepare exact installer assets and SHA-256 manifest
+        run: python3 scripts/desktop_release.py prepare release-input release-output
+      - uses: actions/upload-artifact@v6
+        with:
+          name: desktop-release-files
+          path: release-output/
+          if-no-files-found: error
+          compression-level: 0
+
+  publish-preview:
+    name: Publish approved preview from main
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: distribution
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: axon-desktop-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: desktop-release-files
+          path: release-output
+      - name: Gate and publish unsigned preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/desktop_release.py publish release-output

@@ -219,3 +219,37 @@ async def test_unmanaged_existing_config_not_overwritten(setup):
     with pytest.raises(SSHSetupError):
         await setup.enable_github()
     assert config_path.read_text() == "Host existing-user-config\n"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Win32 ACL integration only")
+@pytest.mark.asyncio
+async def test_windows_acl_is_fast_fail_closed_and_never_spawns_shell(setup, monkeypatch):
+    import subprocess
+    import time
+
+    # These operations use native ACL APIs and must not start PowerShell or
+    # any other process; actual OpenSSH validation is covered separately.
+    with monkeypatch.context() as patch:
+        def no_process(*args, **kwargs):
+            raise AssertionError("ACL verification must not spawn subprocesses")
+        patch.setattr(subprocess, "Popen", no_process)
+        start = time.monotonic()
+        await setup.initialize()
+        await setup.enable_github()
+        await setup.save_remote("example.test", "tester", 22, GITHUB_HOST_KEY, GITHUB_FINGERPRINT)
+        for _ in range(10):
+            assert (await setup.status())["initialized"]
+        assert time.monotonic() - start < 15, "native ACL status calls must remain responsive"
+
+    # Tamper only with the disposable test identity's ACL; the existing
+    # identity must be rejected without overwriting or silently repairing it.
+    key = setup.root / "remote" / "id_ed25519"
+    previous = key.read_bytes()
+    icacls = Path(os.environ["SystemRoot"]) / "System32" / "icacls.exe"
+    result = subprocess.run([str(icacls), str(key), "/grant", "*S-1-1-0:(R)"],
+                            capture_output=True, check=False, timeout=15)
+    assert result.returncode == 0
+    for operation in (setup.status, setup.initialize):
+        with pytest.raises(SSHSetupError, match="private current-user Windows ACL"):
+            await operation()
+    assert key.read_bytes() == previous

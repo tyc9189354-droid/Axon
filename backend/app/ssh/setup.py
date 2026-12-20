@@ -56,10 +56,7 @@ def _trusted_executable(name: str) -> Path | None:
         if not root.is_absolute():
             return None
         directory = root / "System32"
-        candidates = (
-            [directory / "WindowsPowerShell" / "v1.0" / "powershell.exe"]
-            if name == "powershell" else [directory / "OpenSSH" / (name + ".exe")]
-        )
+        candidates = [directory / "OpenSSH" / (name + ".exe")]
     else:
         candidates = [Path("/usr/bin") / name, Path("/bin") / name]
     for path in candidates:
@@ -231,17 +228,14 @@ class SSHSetup:
                     "LOCALAPPDATA", "APPDATA", "COMPUTERNAME")
             environment.update({key: os.environ[key] for key in keys if key in os.environ})
             system32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
-            powershell = system32 / "WindowsPowerShell" / "v1.0"
-            environment["PATH"] = os.pathsep.join(map(str, (system32, system32 / "OpenSSH", powershell)))
-            environment["PSModulePath"] = str(powershell / "Modules")
+            environment["PATH"] = os.pathsep.join(map(str, (system32, system32 / "OpenSSH")))
         else:
             environment.update({"PATH": "/usr/bin:/bin", "LC_ALL": "C"})
             if "HOME" in os.environ:
                 environment["HOME"] = os.environ["HOME"]
         try:
             # These fixed utilities never execute local user commands: SSH uses
-            # isolated configs, no proxy/agents/forwarding, and no shell;
-            # PowerShell receives only a fixed noninteractive ACL script.
+            # isolated configs, no proxy/agents/forwarding, and no shell.
             process = subprocess.Popen(
                 [str(executable), *args], cwd=self.root, env=environment, shell=False,
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -276,47 +270,16 @@ class SSHSetup:
     async def _windows_acl(self, paths: list[Path], *, initialize_directory: bool = False, initialize_files: bool = False) -> None:
         if os.name != "nt" or not paths:
             return
-        # Paths encoded as data, never PowerShell syntax, no arbitrary script.
-        # Fresh directory ACL is protected and inherited only by current SID.
-        # Reuse validates every existing key/config/profile instead of weakening
-        # an unknown ACL. The protected directory also keeps public metadata private.
-        encoded_paths = ",".join("'" + base64.b64encode(str(path).encode("utf-8")).decode("ascii") + "'" for path in paths)
-        script = f"""
-$ErrorActionPreference='Stop'
-$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User
-foreach($b in @({encoded_paths})) {{
- $p=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b))
- $acl=Get-Acl -LiteralPath $p
-"""
-        if initialize_directory or initialize_files:
-            inheritance = ("([Security.AccessControl.InheritanceFlags]::ContainerInherit -bor "
-                           "[Security.AccessControl.InheritanceFlags]::ObjectInherit)"
-                           if initialize_directory else "[Security.AccessControl.InheritanceFlags]::None")
-            script += f"""
- $acl.SetOwner($sid)
- $acl.SetAccessRuleProtection($true,$false)
- foreach($r in @($acl.GetAccessRules($true,$false,[Security.Principal.SecurityIdentifier]))) {{
-  $acl.RemoveAccessRuleAll($r)
- }}
- $rule=[Security.AccessControl.FileSystemAccessRule]::new($sid,[Security.AccessControl.FileSystemRights]::FullControl,{inheritance},[Security.AccessControl.PropagationFlags]::None,[Security.AccessControl.AccessControlType]::Allow)
- $acl.AddAccessRule($rule)
- Set-Acl -LiteralPath $p -AclObject $acl
- $acl=Get-Acl -LiteralPath $p
- if(-not $acl.AreAccessRulesProtected) {{ throw 'inheritance' }}
-"""
-        script += """
- if($acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $sid.Value) { throw 'owner' }
- $rules=@($acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]))
- if($rules.Count -eq 0) { throw 'empty' }
- foreach($r in $rules) { if($r.IdentityReference.Value -ne $sid.Value -or $r.AccessControlType -ne 'Allow') { throw 'unsafe' } }
-}
-"""
-        result = await self._command("powershell", ["-NoProfile", "-NonInteractive", "-EncodedCommand",
-                                      base64.b64encode(script.encode("utf-16-le")).decode("ascii")], timeout=45)
-        if result.returncode:
-            # Do not print raw PowerShell output, which may contain local paths.
-            _logger.warning("SSH Windows ACL verification failed (exit=%s).", result.returncode)
-            raise SSHSetupError(f"SSH onboarding requires a private current-user Windows ACL (exit {result.returncode}).")
+        # In-process Win32 API: verify each target on every call, with no
+        # subprocess or permission cache. New entries only may be initialized.
+        from .windows_acl import ACLFailure, private_acl
+        try:
+            await asyncio.to_thread(private_acl, paths,
+                                    initialize_directory=initialize_directory,
+                                    initialize_files=initialize_files)
+        except (ACLFailure, OSError, ValueError) as error:
+            _logger.warning("SSH Windows ACL verification failed (%s).", type(error).__name__)
+            raise SSHSetupError("SSH onboarding requires a private current-user Windows ACL.") from None
 
     async def _root(self, *, create: bool = False) -> bool:
         # Reject redirected final storage and parents. On macOS the conventional

@@ -18,7 +18,7 @@ def main():
     stage = parser.parse_args().runtime.resolve(strict=True)
     manifest = json.loads((stage / "manifest.json").read_text(encoding="utf-8"))
     with tempfile.TemporaryDirectory(prefix="Axon user data ") as td:
-        root = Path(td)
+        root = Path(td).resolve()
         token = secrets.token_hex(32)
         env = os.environ | {
             "SESSION_TOKEN": token, "AXON_DESKTOP_DATA_DIR": str(root / "data"),
@@ -39,13 +39,27 @@ def main():
             with opener.open(request, timeout=5) as response:
                 assert response.status == 200
             assert (root / "data" / "workspace" / "axon.sqlite").is_file()
+            # Real installed SSH onboarding, restricted to the disposable user
+            # profile. No GitHub access, server activation, or remote network.
+            base = f"http://127.0.0.1:{ready['port']}"
+            headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+            def action(name):
+                req = urllib.request.Request(base + "/api/ssh/action",
+                    data=json.dumps({"action": name}).encode(), headers=headers)
+                with opener.open(req, timeout=15) as response:
+                    return json.load(response)
+            initialized = action("initialize")
+            assert initialized["initialized"] and initialized["github_public_key"] is None
+            github = action("enable_github")
+            assert github["github_public_key"] != initialized["remote_public_key"]
+            assert action("finish")["completed"]
             p.stdin.close()
             assert p.wait(timeout=20) == 0
         finally:
             if p.poll() is None:
                 p.kill()
                 p.wait()
-    print("Packaged sidecar readiness, private workspace and EOF shutdown passed.")
+    print("Packaged sidecar readiness, private workspace, SSH setup and EOF shutdown passed.")
 
 if __name__ == "__main__":
     main()
