@@ -1,0 +1,8 @@
+{
+  "id": "media",
+  "name": "Media",
+  "description": "Planned image and video generation; implementation is scheduled for Phase 5.",
+  "enabled": false,
+  "implemented": false,
+  "required_modules": ["google", "PIL"]
+}

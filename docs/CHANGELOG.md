@@ -5,6 +5,10 @@ Not a product release log until the application is runnable and verified.
 ## Unreleased — 2026-12-20
 
 ### Added
+- Phase 2 ModelRouter with explicit modes, lazy local/Gemini adapters, MockLLM, circuit cooldown, capability-aware context compaction and bounded approved diagnostics.
+- Metadata-only discovery and explicit skill activation/load/dispatch with guarded output. Media remains disabled.
+- Actual in-process LangGraph supervisor, model-only reader/coder plans, SQLite WAL checkpoint, persisted HITL and audit, resume/cancel/replay handling.
+- Offline Phase 2 tests, developer configuration template and core guide.
 - Phase 1 FastAPI health/lifespan, typed AgentState and validated wire contracts; uv lock and offline tests.
 - Workspace path and token helpers, strict CORS and threat model.
 - React/TypeScript/Tailwind offline mock studio with thread-scoped Zustand state, locked npm dependencies and tests.
@@ -21,5 +25,5 @@ Not a product release log until the application is runnable and verified.
 - Original v1.6 specification at docs/spec.md.
 
 ### Not yet implemented
-- Runtime agents, provider integrations, live UI/backend transport, native sidecar lifecycle, complete OS sandbox/HITL, installer and end-to-end product tests.
+- Actual reader/coder tools, live provider inference verification, live UI/backend transport, native sidecar lifecycle, complete OS sandbox/tool HITL, installer and end-to-end product tests.
 - No release tag or desktop installer.

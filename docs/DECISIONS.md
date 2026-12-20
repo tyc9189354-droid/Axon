@@ -23,3 +23,15 @@ Accepted here means documented from the existing spec or adopted as a developmen
 - Approval reference and supersedes/superseded-by:
 
 Do not edit historical decisions to hide changes. Add a new ADR and link replacements.
+
+## ADR-009 — Phase 2 fail-closed execution interpretation
+
+Status: adopted as a conservative implementation convention for the Phase 2 task, pending review before exposing a live transport. Does not modify v1.6 or add a new wire field/action. Clarifies the open implementation questions in ADR-008.
+
+- `local_only`: route all roles, including supervisor, to configured local execution or an explicitly injected offline test provider; never use Gemini, even on error.
+- `gemini_only`: route model calls to configured Gemini (or explicitly injected tests); do not pretend a failed provider is successful.
+- `hybrid`: supervisor uses Gemini, readers/coders use local execution; Coder escalation only after the retry budget, explicit approval, and bounded, redacted diagnostic context. Neither provider failure nor capability mismatch grants permission to upload files or use paid skill APIs.
+- Pending action approval is bound to the exact thread, pending action identity and parameters; pause before effect, reject stale/repeated/changed approval. Never execute arbitrary shell or filesystem or paid media effects in Phase 2. Phase 3/5 must integrate actual tools and OS isolation before enabling them.
+- The in-process checkpoint service is trusted backend code only. AX-032 must enforce authenticated sessions, resume sequencing and replay protection at the transport edge. Do not weaken or alter the existing WebSocket contract without an approved follow-up decision.
+
+Trade-off: fail-closed behavior can stop a task instead of quietly falling back. This is intentional to protect privacy, provenance and paid usage.

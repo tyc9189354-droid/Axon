@@ -2,7 +2,7 @@
 
 Local-first desktop AI studio with a modular multi-agent core and explicitly activated skills.
 
-**Status:** Phase 1 foundations; the React mock studio and FastAPI health service can run independently. Tauri is a minimal host; no actual AI agent execution, backend sidecar integration, or production release yet.
+**Status:** Phase 2 in-process runtime core with model routing, lazy skill registry and persistent LangGraph/HITL. React remains an offline mock, Tauri is a minimal host; no live execution API, actual reader/coder tools or production release yet.
 
 ## Start here
 
@@ -15,6 +15,7 @@ Local-first desktop AI studio with a modular multi-agent core and explicitly act
 - [CI plan](docs/CI.md) — current and future quality gates.
 - [Security foundation](docs/SECURITY.md) — path and token validation, threat model.
 - [Desktop shell](docs/DESKTOP.md) — native prerequisites and commands.
+- [Phase 2 core](docs/CORE.md) — model configuration, offline core demo, checkpoint and approval semantics.
 
 Run the initial documentation check from the repository root:
 
@@ -24,7 +25,7 @@ python3 scripts/check_governance.py
 
 The check verifies required files, local links in governance documents and task dependencies. It does not test the application.
 
-## Phase 1 local development
+## Local development
 
 Requirements: Python 3.12 and uv; Node.js 22.12+ (Node 24 used in CI); Rust and native OS build tools are required only for Tauri.
 
@@ -37,7 +38,7 @@ uv run --locked python -m unittest discover -s tests -v
 uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Only GET /health exists. It reports foundation status and never returns secret values. The full agent graph is not wired.
+Only GET /health is exposed. It reports initialized core and configuration metadata, never secret values. The actual graph is available in-process; see [Phase 2 core](docs/CORE.md) for the offline demo. Public REST/WS execution is deferred to AX-032.
 
 Frontend (repository root):
 

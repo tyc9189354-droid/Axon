@@ -1,8 +1,6 @@
 # Security foundation — AX-011
 
-Status: input validation and authentication helpers implemented; operational sandbox,
-protected API integration, HITL and audit pipeline are **not** yet implemented by
-this task. [spec.md](spec.md) sections 4–5 remain authoritative.
+Status: input validation/authentication helpers and Phase 2 checkpoint-bound model diagnostic HITL/audit are implemented; operational sandbox, protected transport, and tool authorization pipeline are **not** yet implemented. [spec.md](spec.md) sections 4–5 remain authoritative.
 
 ## Threat model
 
@@ -95,8 +93,7 @@ calls. Integrate a persisted pending action with a one-time request identity,
 exact approved parameters, invalidation on change or cancellation, and an
 audited decision and outcome. An approval does not override path validation,
 provider restrictions or an OS safety boundary. Do not execute high-risk
-actions until the authorization mechanism is implemented. The details of
-approval identity/replay safety remain proposed under ADR-008.
+actions until the authorization mechanism is implemented. The Phase 2 trusted in-process service implements one-shot diagnostic approval, cancel and replay guards (ADR-009); general tool/transport approval identity and authorization remain future work. See [CORE.md](CORE.md).
 
 ## Offline validation
 

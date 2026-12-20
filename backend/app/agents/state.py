@@ -54,3 +54,15 @@ def create_agent_state(
 def truncate_error_context(stderr: str) -> str:
     """Keep only the last 2,000 characters of a subprocess error."""
     return stderr[-MAX_ERROR_CONTEXT:]
+
+
+class GraphAgentState(AgentState):
+    """Internal Phase 2 fields; the v1.6 wire contract remains unchanged."""
+
+    mode: str
+    prompt: str
+    status: str
+    route: str
+    current_task: str
+    observations: list[dict[str, str]]
+    final_answer: str

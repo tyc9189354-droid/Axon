@@ -28,6 +28,9 @@ workspace/
 *.db-shm
 *.lance/
 models/
+# Source package, not downloaded model weights
+!backend/app/models/
+!backend/app/models/*.py
 .cache/
 # Editors and OS metadata
 .DS_Store
