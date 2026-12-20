@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { safePath, type PendingAction } from '../../api/protocol.ts'
+import { safePath, type PendingAction, type Skill } from '../../api/protocol.ts'
 import type { LinkStatus } from '../../api/client.ts'
 import type { LiveThread } from '../../stores/liveModel.ts'
 import { PendingDiff } from '../editors/ArtifactPreview'
+import { prepareMediaRun } from '../../stores/mediaMode.ts'
 
 const EXAMPLES = [
   { name:'Read a document', prompt:'Summarize the attached document into a structured brief.'},
   { name:'Work on a project', prompt:'Plan a small coding task and identify tests.'},
   { name:'Explain an architecture', prompt:'Outline the components of a local-first application.'},
 ]
-type Props = { thread: LiveThread; link: LinkStatus; onSubmit: (input:string,attachments:string[])=>boolean;
+type Props = { thread: LiveThread; link: LinkStatus; skills: Skill[]; onSubmit: (input:string,attachments:string[])=>boolean;
   onDecide:(action:PendingAction,decision:'approve'|'reject')=>boolean; onCancel:()=>boolean }
 
-export function Chat({thread,link,onSubmit,onDecide,onCancel}: Props) {
+export function Chat({thread,link,skills,onSubmit,onDecide,onCancel}: Props) {
   const [draft,setDraft]=useState('')
   const [attachments,setAttachments]=useState('')
   const [notice,setNotice]=useState('')
@@ -27,6 +28,8 @@ export function Chat({thread,link,onSubmit,onDecide,onCancel}: Props) {
     const paths=attachments.split(/\r?\n/).map(p=>p.trim()).filter(Boolean)
     if (paths.length>4 || paths.some(p=>!safePath(p,['documents']))) {setNotice('Enter up to four relative documents/ paths, one per line.');return}
     if (!draft.trim()) return
+    const run=prepareMediaRun(thread.active_skills,draft,paths,skills)
+    if(!run.ok){setNotice(run.error);return}
     if(onSubmit(draft.trim(),paths)) {setDraft('');setAttachments('');setNotice('')}
     else setNotice('Run not sent. Reconnect or wait for the current action before sending again.')
   }
@@ -62,7 +65,7 @@ export function Chat({thread,link,onSubmit,onDecide,onCancel}: Props) {
       </div>
       {thread.pending && <section className="approval-panel" aria-label="Pending action">
         <h2>Action requires approval</h2>
-        <p>Review the exact backend-proposed action before approving. This includes the target and proposed content.</p>
+        {thread.pending.kind==='media_cloud_generation'?<p>Paid cloud media generation may incur charges and sends the exact prompt below to the configured cloud provider. Approve only if you consent to both.</p>:<p>Review the exact backend-proposed action before approving. This includes the target and proposed content.</p>}
         <pre>{JSON.stringify(thread.pending,null,2)}</pre>
         <PendingDiff key={thread.pending.action_id} action={thread.pending} connected={online}/>
         {!thread.approvalReady && <p role="status">Waiting for the backend to offer this action on the current connection. Reconnect if needed.</p>}
@@ -76,6 +79,7 @@ export function Chat({thread,link,onSubmit,onDecide,onCancel}: Props) {
       <form className="composer" onSubmit={submit}>
         <label className="sr-only" htmlFor="prompt">Describe a task</label>
         <textarea id="prompt" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Describe a task…" rows={3} maxLength={8000}/>
+        {skills.some(s=>s.id==='media'&&s.dependencies_ready)&&<p className="conversation-note">{thread.active_skills.includes('media')?'Media is enabled for this session; turn it off in On-demand skills to return to ordinary tasks.':'Use /media followed by a prompt, or enable Media in On-demand skills.'}</p>}
         <label htmlFor="attachments" className="attachment-label">Document attachment paths (optional)</label>
         <textarea id="attachments" className="attachment-input" value={attachments} onChange={e=>setAttachments(e.target.value)} rows={1} maxLength={4100} placeholder="documents/notes.pdf" />
         <div className="composer-footer">

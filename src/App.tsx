@@ -84,7 +84,7 @@ export default function App(){
         </form>
         <div className="local-notice"><span className={`state-dot ${connected?'online':''}`}/>{connected?'Authenticated local backend':'No model calls while disconnected'}</div>
       </aside>
-      <main className="workspace"><Chat key={active.thread_id} thread={active} link={s.link}
+      <main className="workspace"><Chat key={active.thread_id} thread={active} link={s.link} skills={s.skills}
         onSubmit={(p,a)=>s.submit(active.thread_id,p,a)} onDecide={(action,decision)=>s.decide(active.thread_id,action,decision)} onCancel={()=>s.cancel(active.thread_id)}/></main>
       <AgentPanel key={active.thread_id+":"+s.link} thread={active} skills={s.skills} connected={connected} onToggle={(id,enabled)=>s.toggleSkill(active.thread_id,id,enabled)}/>
     </div>

@@ -2,7 +2,7 @@ name: Axon regression checks
 
 on:
   push:
-    branches: [main, phase1-validation, phase2-validation, phase3-validation, phase4-validation]
+    branches: [main, phase1-validation, phase2-validation, phase3-validation, phase4-validation, phase5-validation]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -118,3 +118,47 @@ jobs:
       - name: Test frontend against real offline backend
         working-directory: backend
         run: uv run --locked pytest -q e2e
+
+  media:
+    name: Optional media (offline generation and browser)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      AXON_MEDIA_ENABLED: 'true'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install FFmpeg and verify local speech support
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          ffmpeg -hide_banner -filters | grep flite
+          ffprobe -version
+      - name: Install and build frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Install optional backend
+        run: |
+          python -m pip install uv
+          cd backend
+          uv sync --locked --extra media
+      - name: Select Chromium for media tests
+        shell: bash
+        run: |
+          if command -v google-chrome >/dev/null 2>&1; then
+            echo "AXON_CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            cd backend
+            uv run --locked --extra media playwright install --with-deps chromium
+          fi
+      - name: Run offline media and browser tests
+        working-directory: backend
+        run: uv run --locked --extra media pytest -q media_tests media_e2e

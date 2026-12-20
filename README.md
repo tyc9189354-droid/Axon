@@ -2,7 +2,7 @@
 
 Local-first desktop AI studio with a modular multi-agent core and explicitly activated skills.
 
-**Status:** Phase 4 integrates the authenticated backend, live React studio and prepared Tauri/Python sidecar. General untrusted code execution, paid media skills and a packaged production desktop release are not implemented.
+**Status:** Phase 5 adds explicitly enabled media generation, approved optional cloud adapter and a local media gallery to the authenticated live studio and prepared Tauri/Python sidecar. Real paid provider operation, general untrusted code execution and a packaged production desktop release are not verified.
 
 ## Start here
 
@@ -16,6 +16,7 @@ Local-first desktop AI studio with a modular multi-agent core and explicitly act
 - [Security foundation](docs/SECURITY.md) — path and token validation, threat model.
 - [Desktop shell](docs/DESKTOP.md) — native prerequisites and commands.
 - [Phase 3 tools and transport](docs/TOOLS.md) — local runtime, restrictions and API examples.
+- [Phase 5 media](docs/MEDIA.md) — opt-in configuration, local fallback, approval, media preview and tests.
 - [Phase 2 core](docs/CORE.md) — model configuration, offline core demo, checkpoint and approval semantics.
 
 Run the initial documentation check from the repository root:

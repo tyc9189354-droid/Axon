@@ -163,3 +163,9 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .skill-switch { margin-bottom:6px; }
 @media (max-width:800px) { .connection-panel { align-items:center; } .connection-panel input { width:160px;} .chat-column { min-height:630px; } }
 @media (max-width:560px) { .connection-panel { align-items:stretch; flex-direction:column; } .connection-panel input { width:100%; } .chat-column { min-height:580px; } }
+
+.media-gallery h4 { margin: 8px 0; color: var(--muted); font-size: 12px; }
+.media-preview { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin: 10px 0; background: #101720; padding: 8px; }
+.media-preview header { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 8px; overflow-wrap: anywhere; font-size: 12px; }
+.media-preview img,.media-preview video { display: block; width: 100%; max-height: 300px; object-fit: contain; border-radius: 5px; background: #080b10; }
+.media-preview audio { display: block; width: 100%; }

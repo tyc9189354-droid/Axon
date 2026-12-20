@@ -1,8 +1,8 @@
 {
   "id": "media",
   "name": "Media",
-  "description": "Planned image and video generation; implementation is scheduled for Phase 5.",
-  "enabled": false,
-  "implemented": false,
-  "required_modules": ["google", "PIL"]
+  "description": "Explicit media generation with an approved optional cloud video service and offline visual storyboard fallback.",
+  "enabled": true,
+  "implemented": true,
+  "required_modules": ["PIL"]
 }

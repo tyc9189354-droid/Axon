@@ -2,8 +2,8 @@
 
 The registry is an allowlist of trusted, repository-provided code, NOT a sandbox
 or an approval system. An activated skill must still obey workspace validation,
-HITL and auditing before any high-risk action. No execution-capable built-in
-skill is shipped in Phase 2; media is metadata-only until Phase 5.
+HITL and auditing before any high-risk action. The packaged media runtime
+requires an operator opt-in and is invoked only by the guarded graph.
 
 The default root is this package. Custom roots/importers/probes are trusted
 application/test configuration, never user or model inputs.
@@ -18,8 +18,10 @@ import importlib
 import importlib.util
 import inspect
 import json
+import os
 from pathlib import Path, PureWindowsPath
 import re
+import shutil
 from types import ModuleType
 from typing import Any
 
@@ -61,6 +63,7 @@ class LoadedSkill:
     id: str
     prompt: str
     node: Callable[[dict[str, Any], str], Any]
+    module: ModuleType
 
 
 def _valid_id(value: object) -> bool:
@@ -181,6 +184,14 @@ class SkillRegistry:
     def _ready(self, manifest: _Manifest) -> bool:
         if not manifest.enabled or not manifest.implemented:
             return False
+        if manifest.id == "media" and self._root == Path(__file__).parent.resolve():
+            # Operator opt-in: keep the default core environment strictly
+            # offline and dependency-free. PATH probing does not load skill
+            # modules, invoke executables, or initialize providers.
+            if os.environ.get("AXON_MEDIA_ENABLED", "").lower() != "true":
+                return False
+            if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+                return False
         try:
             _safe_file(manifest.directory, "agent.py")
             _safe_file(manifest.directory, "SKILL.md")
@@ -247,7 +258,7 @@ class SkillRegistry:
             raise SkillRegistryError("Skill module could not be loaded") from None
         if not callable(node):
             raise SkillRegistryError("Skill must expose a callable run(state, prompt)")
-        return LoadedSkill(id=manifest.id, prompt=prompt, node=node)
+        return LoadedSkill(id=manifest.id, prompt=prompt, node=node, module=module)
 
     async def dispatch(
         self, skill_id: str, state: Mapping[str, Any], *, active_skills: Sequence[str]

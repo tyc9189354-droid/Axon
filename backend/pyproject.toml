@@ -20,6 +20,9 @@ dependencies = [
     "websockets>=13,<17",
 ]
 
+[project.optional-dependencies]
+media = ["pillow>=11,<14", "google-genai>=1,<4"]
+
 [dependency-groups]
 dev = [
     "pytest>=8,<10",

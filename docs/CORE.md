@@ -1,6 +1,6 @@
 # Phase 2 core — development guide
 
-The core is implemented as a trusted in-process Python service. It is not yet a public execution API; the desktop remains an offline mock until Phase 3/4 transport integration. Live Reader/Coder file, web, terminal and RAG tools are not implemented. Media is metadata-only.
+The Phase 2 core is a trusted in-process service; Phases 3–5 extend it with protected transport, restricted Reader/Coder tools, live desktop and optional media. See [TOOLS.md](TOOLS.md), [DESKTOP.md](DESKTOP.md) and [MEDIA.md](MEDIA.md) for current runtime scope.
 
 ## Local development
 
@@ -62,6 +62,6 @@ The trusted single-process GraphService supports `start`, `state`, `resume`, `ca
 
 ## Skill isolation
 
-The registry reads manifest metadata only at discovery, not SKILL.md or agent modules. Route options include only core routes and explicitly enabled, implemented, dependency-ready skill IDs. Loading and dispatch revalidate activation. Trusted skill code is not an OS sandbox; no runnable built-in skill ships yet. Media stays metadata-only until Phase 5. Future tools must separately implement path, HITL and audit guards before destructive or paid operations.
+The registry reads manifest metadata only at discovery, not SKILL.md or agent modules. Route options include only core routes and explicitly enabled, implemented, dependency-ready skill IDs. Loading and dispatch revalidate activation. Trusted skill code is not an OS sandbox; the Phase 5 built-in media skill is opt-in and graph-owned, with paid HITL, validated artifacts and redacted audit. Other skills must separately implement path, HITL and audit guards before destructive or paid operations.
 
 See [spec.md](spec.md), [SECURITY.md](SECURITY.md) and [DECISIONS.md](DECISIONS.md).

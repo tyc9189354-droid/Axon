@@ -30,6 +30,7 @@ function harness(){
   const fakeFetch=async(input:RequestInfo|URL,options?:RequestInit)=>{
     const url=String(input);calls.push({url,options})
     if(url.endsWith('/api/skills'))return Response.json([{id:'media',name:'Media',description:'Disabled',dependencies_ready:false}])
+    if(url.includes('/api/files?'))return new Response('file-content')
     const thread=Object.keys(threads).find(id=>url.includes(id))
     if(thread&&snapshots.has(thread))return Response.json(snapshots.get(thread))
     return new Response('',{status:404})
@@ -141,4 +142,29 @@ test('events buffered during post-open snapshot cannot regress state or authoriz
     assert.equal(h.threads()[a]?.seq,4)
     assert.equal(h.threads()[a]?.status,'awaiting_approval')
   }finally{h.client.disconnect()}
+})
+
+test('artifact fetch uses local authenticated URL, byte limit and abort signal',async()=>{
+  const h=harness()
+  try {
+    await h.connect()
+    const stop=new AbortController()
+    stop.abort()
+    await assert.rejects(h.client.file('media_outputs/a.png',100,stop.signal))
+    assert.equal(h.calls.some(c=>c.url.includes('/api/files?')),false)
+    await assert.rejects(h.client.file('media_outputs/../secret',100))
+    const active=new AbortController()
+    const blob=await h.client.file('media_outputs/a.png',100,active.signal)
+    assert.equal(await blob.text(),'file-content')
+    const request=h.calls.at(-1)!
+    const url=new URL(request.url)
+    assert.equal(url.origin,'http://127.0.0.1:8765')
+    assert.equal(url.searchParams.get('path'),'media_outputs/a.png')
+    assert.equal(url.searchParams.get('token'),'TEST-session-token')
+    assert.equal(request.options?.credentials,'omit')
+    assert.equal(request.options?.referrerPolicy,'no-referrer')
+    active.abort()
+    assert.equal(request.options?.signal?.aborted,true)
+    await assert.rejects(h.client.file('media_outputs/a.png',1))
+  } finally { h.client.disconnect() }
 })

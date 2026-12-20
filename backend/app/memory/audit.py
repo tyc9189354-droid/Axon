@@ -105,7 +105,11 @@ class AuditStore:
             ) as cursor:
                 claimed = cursor.rowcount == 1
             if claimed:
-                await self._record(action["thread_id"], "coder_tool" if action.get("kind") == "coder_tool" else "escalation", "claimed", action["action_id"])
+                event = {
+                    "coder_tool": "coder_tool",
+                    "media_cloud_generation": "media_cloud_generation",
+                }.get(action.get("kind"), "escalation")
+                await self._record(action["thread_id"], event, "claimed", action["action_id"])
             return claimed
 
         return await self._durable_write(operation)

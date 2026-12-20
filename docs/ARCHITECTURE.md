@@ -1,6 +1,6 @@
 # Target architecture
 
-Status: Phase 3 implements authenticated REST/WS, explicit local Reader ingestion/RAG, approved restricted Coder operations and persistent graph/skills. Phase 4 connects live UI and native sidecar runtime, with browser E2E and native lifecycle gates. Arbitrary code execution, native GUI installer and runnable media remain planned. See [Phase 3 tools](TOOLS.md) and [Phase 2 core](CORE.md). [spec.md](spec.md) v1.6 takes precedence. See [decisions](DECISIONS.md) for rationale.
+Status: Phase 3 implements authenticated REST/WS, explicit local Reader ingestion/RAG, approved restricted Coder operations and persistent graph/skills. Phase 4 connects live UI and native sidecar runtime, with browser E2E and native lifecycle gates. Phase 5 implements opt-in media generation and the lazy artifact gallery; arbitrary code execution and native GUI installer remain planned. See [MEDIA.md](MEDIA.md). See [Phase 3 tools](TOOLS.md) and [Phase 2 core](CORE.md). [spec.md](spec.md) v1.6 takes precedence. See [decisions](DECISIONS.md) for rationale.
 
 ## Runtime boundaries
 
@@ -45,7 +45,7 @@ API contract: GET /health, /api/threads/{thread_id}/state, /api/skills, /api/fil
 
 - Normalize and resolve paths before use; restrict workspace boundary including symlinks. Path validation alone is not an OS sandbox; document isolation limits and test shell behavior on both target OSes.
 - Authorize high-risk operations before execution via LangGraph interrupts, preserve pending action, log decision and outcome with redaction. Cancellation and close must kill descendants.
-- Separate lightweight skill discovery from import/execution; media optional group must not load on ordinary requests. GPU semaphore(1) and cloud/local media strategies are Phase 5.
+- Separate lightweight skill discovery from import/execution; media optional group must not load on ordinary requests. Phase 5 gates the fixed-origin cloud media adapter with one-use HITL and serializes local rendering through a single-process event-loop semaphore(1).
 - Cloud secrets server-side only. Local endpoints restricted to localhost/LAN. Mock tests require no paid API calls or external model downloads.
 
 ## Integration order

@@ -41,6 +41,7 @@ class ShellConfigTests(unittest.TestCase):
         self.assertEqual(directives["script-src"], ["'self'"])
         self.assertEqual(directives["connect-src"], ["'self'", "ipc:", "http://ipc.localhost", "http://127.0.0.1:*", "ws://127.0.0.1:*"])
         self.assertEqual(directives["worker-src"], ["'self'", "blob:"])
+        self.assertEqual(directives["media-src"], ["blob:"])
         self.assertEqual(directives["object-src"], ["'none'"])
         self.assertEqual(directives["frame-src"], ["'none'"])
         self.assertNotIn("http://localhost:1420", csp)

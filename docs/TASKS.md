@@ -20,7 +20,7 @@ Statuses: READY (dependencies done, unclaimed), TODO (not ready), ACTIVE (claime
 | AX-040 | 4 | DONE | Frontend | AX-012, AX-032 | Store per thread, live chat, HITL, artifacts, editor/diff, graph; mocked and integrated UI tests |
 | AX-041 | 4 | DONE | Desktop | AX-013, AX-032 | Sidecar port/token, launch/stop/close and process-tree checks on Windows/macOS |
 | AX-042 | 4 | DONE | Security/QA | AX-030, AX-031, AX-040, AX-041 | Offline end-to-end checks for modes, isolation, HITL, reconnect, cancel and skill inactivity |
-| AX-050 | 5 | READY | Skills | AX-022, AX-042 | Optional media agent, local fallback and GPU mutex; mocked cloud and opt-in tests |
+| AX-050 | 5 | REVIEW | Skills | AX-022, AX-042 | Optional media agent, local fallback and GPU mutex; mocked cloud and opt-in tests |
 | AX-051 | 5 | TODO | Frontend | AX-050 | Media gallery/player for explicit media artifacts; no inactive media dependency load |
 
 ## Handoff log template
@@ -75,3 +75,19 @@ Phase 4 implementation handoffs:
 - Lead: integrated 177 backend tests and 158 subtests, 11 frontend tests, six desktop static checks and three browser tests; production build passed. Original specification remains unchanged. Remote cross-platform validation completed before DONE.
 
 Phase 4 verified integration: candidate 495a398992a43f8fc02a11f63f5162ec732c4b23 passed all eight CI jobs: [regression](https://github.com/tyc9189354-droid/Axon/actions/runs/50633268888) and [governance](https://github.com/tyc9189354-droid/Axon/actions/runs/50633268849). All three backend platforms each passed 177 tests and 158 subtests; frontend 11/11 and production build, Chromium 3/3, Windows/macOS each six static and three native lifecycle tests plus cargo check passed. No skips. macOS reported five dependency deprecation warnings. No real paid providers or native GUI/installer verification. AX-050 is READY; AX-051 depends on AX-050.
+
+
+Phase 5 claim (remote main c8f49ef9d59b756b656c0fbc3835c901891cd761; local baseline efec762):
+- AX-050 / media: agent/ax050-media, exclusive backend/app/skills/media/ and optional media tool tests.
+- AX-050 / graph: agent/ax050-graph, exclusive backend/app/agents/graph.py and shared skill registry/approval wiring, optional graph tests.
+- AX-051 / frontend: agent/ax051, exclusive src/; preparation against agreed artifact/approval contract only, integration depends on AX-050.
+- QA: agent/ax050-qa, exclusive backend/media_e2e/; tests against the actual optional backend and production browser build.
+- Lead: optional dependency manifest/lock, desktop CSP, documentation, CI and checked integration.
+
+
+Phase 5 implementation handoffs (remote CI pending):
+- AX-050 / media: agent/ax050-media, 7863a2d; actual local fallback (2 PNG, H.264/AAC MP4 and SRT); fixed-origin cloud adapter mocked, semaphore/cancellation tests. Eight targeted tests passed.
+- AX-050 / graph: agent/ax050-graph, 0c7853f; exact persisted paid HITL, inactive readiness, validated artifacts, no attachment/cloud bypass. Integrated optional media suite 25/25 passed.
+- AX-051 / frontend: agent/ax051, 9009e9e; gallery, media-only Blob display, slash/checkbox ready activation and exact paid prompt. 15/15 frontend tests and build passed.
+- QA: agent/ax050-qa, 0d0342e and cc37578; actual Chromium 2/2 media E2E passed (local MP4 metadata, image preview, download, session/SQLite restore, mock cloud approval/reject). No paid calls.
+- Lead: lock optional extra, CSP, CI, full backend 177 tests plus 158 subtests and six static native configuration checks passed. Original spec unchanged. Full candidate CI required before DONE.

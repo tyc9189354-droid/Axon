@@ -224,13 +224,13 @@ export class LocalClient {
     this.requestedCancel.add(id); this.offered.delete(id); this.consumed.add(id)
     return true
   }
-  async file(path: string, limit: number): Promise<Blob> {
+  async file(path: string, limit: number, signal?: AbortSignal): Promise<Blob> {
     const c = this.config
-    if (!c || !this.ready || !safePath(path)) throw Error('File unavailable')
+    if (!c || !this.ready || !safePath(path) || signal?.aborted) throw Error('File unavailable')
     const gen = this.generation
     const url = new URL(c.base_url + '/api/files')
     url.searchParams.set('path',path); url.searchParams.set('token',c.session_token)
-    const r = await this.fetcher(url.href, {cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)})
+    const r = await this.fetcher(url.href, {cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000)})
     if (!r.ok || !r.body) throw Error('File unavailable')
     const reader = r.body.getReader()
     const chunks: Uint8Array<ArrayBuffer>[] = []
@@ -240,11 +240,11 @@ export class LocalClient {
         const {done,value} = await reader.read()
         if (done) break
         size += value.byteLength
-        if (size > limit || gen !== this.generation) throw Error('File too large or disconnected')
+        if (size > limit || gen !== this.generation || signal?.aborted) throw Error('File too large or disconnected')
         chunks.push(new Uint8Array(value))
       }
     } finally { await reader.cancel().catch(() => {}); reader.releaseLock() }
-    if (gen !== this.generation) throw Error('Disconnected')
+    if (gen !== this.generation || signal?.aborted) throw Error('Disconnected')
     return new Blob(chunks,{type:'application/octet-stream'})
   }
 }

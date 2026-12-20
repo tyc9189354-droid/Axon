@@ -2,11 +2,11 @@
 
 ## Current gate
 
-The repository has Phase 1 foundations, Phase 2 runtime core, Phase 3 tools/transport and Phase 4 desktop/frontend. [governance.yml](../.github/workflows/governance.yml) runs the standard-library-only [governance checker](../scripts/check_governance.py) on push to main and pull requests (manual dispatch also available). No secrets, cloud models or third-party Python dependencies are required.
+The repository has Phase 1 foundations, Phase 2 runtime core, Phase 3 tools/transport Phase 4 desktop/frontend and Phase 5 optional media. [governance.yml](../.github/workflows/governance.yml) runs the standard-library-only [governance checker](../scripts/check_governance.py) on push to main and pull requests (manual dispatch also available). No secrets, cloud models or third-party Python dependencies are required.
 
 Local command: `python3 scripts/check_governance.py` from repository root. It checks required files, basic relative links in governance Markdown, task row structure, known dependency IDs, dependency cycles and readiness consistency. It is not a Markdown parser, security scanner or application test. The specification is not rewritten by the checker.
 
-[phase1.yml](../.github/workflows/phase1.yml) runs locked uv pytest across backend/security and Phase 2 graph, model and skill tests on Linux, Windows and macOS, locked npm test/typecheck/build on Linux, and frontend build + desktop static checks + cargo check and native Rust sidecar tests on Windows/macOS, plus real browser E2E on Linux. It also runs on Phase 1 through Phase 4 validation branches before integration. Native compilation is distinct from desktop runtime or packaging certification. Cargo.lock is pending generation on a Rust-capable development host. Candidate c373984df5d8be2c3e2a548feac7737abccc9784 passed all [Phase 1 jobs](https://github.com/tyc9189354-droid/Axon/actions/runs/50569682981) and [governance](https://github.com/tyc9189354-droid/Axon/actions/runs/50569682939).
+[phase1.yml](../.github/workflows/phase1.yml) runs locked uv pytest across backend/security and Phase 2 graph, model and skill tests on Linux, Windows and macOS, locked npm test/typecheck/build on Linux, and frontend build + desktop static checks + cargo check and native Rust sidecar tests on Windows/macOS, plus real browser E2E on Linux and optional Linux media generation/Chromium tests (FFmpeg/libflite, no paid calls). It also runs on Phase 1 through Phase 5 validation branches before integration. Native compilation is distinct from desktop runtime or packaging certification. Cargo.lock is pending generation on a Rust-capable development host. Candidate c373984df5d8be2c3e2a548feac7737abccc9784 passed all [Phase 1 jobs](https://github.com/tyc9189354-droid/Axon/actions/runs/50569682981) and [governance](https://github.com/tyc9189354-droid/Axon/actions/runs/50569682939).
 
 Candidate 0ee747f1ddcd3becf75a8e64b1ca3e715400729e passed all five [Phase 2 regression jobs](https://github.com/tyc9189354-droid/Axon/actions/runs/50570702037) and [governance CI](https://github.com/tyc9189354-droid/Axon/actions/runs/50570702014). Both backend platforms passed 86 tests and 158 subtests; frontend tests/build and Windows/macOS desktop static tests and cargo checks passed.
 
@@ -25,7 +25,7 @@ Local commands are documented in [README.md](../README.md) and [DESKTOP.md](DESK
 | AX-013 / AX-041 | Static config, native compile and sidecar process lifecycle tests; GUI launch remains future | Windows, macOS |
 | AX-021 / AX-030 / AX-031 / AX-032 | Offline checkpoint, retry/circuit breaker, skill isolation and HITL/resume; authenticated API/WS, Reader and Coder tests in Phase 3 | Linux, Windows, macOS |
 | AX-042 | real browser/MockLLM backend E2E and native lifecycle/back-end regression | Linux, Windows, macOS |
-| AX-050 | optional media tests in separate opt-in job with mocks; no paid calls by default | Linux |
+| AX-050 | Implemented opt-in media job with real local render, mocked cloud/HITL, browser preview/download and session isolation; no paid calls | Linux |
 
 Commands and dependency pins must be committed by component owners once manifests exist; missing components are not represented as passing test jobs. Real provider tests should be separately approved, budgeted and credential-protected.
 

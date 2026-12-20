@@ -3,6 +3,7 @@ import { LocalClient, sameAction, type LinkStatus } from '../api/client.ts'
 import { isThreadId, type PendingAction, type Skill } from '../api/protocol.ts'
 import { newThread, onEvent, restore, runStarted, type LiveThread } from './liveModel.ts'
 import type { RunMode } from './threadModel.ts'
+import { prepareMediaRun } from './mediaMode.ts'
 
 type Studio = {
   threads: Record<string, LiveThread>; activeThreadId: string; link: LinkStatus; linkNote: string;
@@ -48,8 +49,10 @@ export const useStudio = create<Studio>()((set,get) => ({
   disconnect: () => {client.disconnect();set(fresh())},
   reconnect: () => client.reconnect(),
   submit: (id,prompt,attachments) => {
-    const t = get().threads[id]; if (!t || !client.run(t,prompt,attachments)) return false
-    set(s => change(s,id,current => runStarted(current,prompt)))
+    const t = get().threads[id]; if (!t) return false
+    const run=prepareMediaRun(t.active_skills,prompt,attachments,get().skills)
+    if(!run.ok || !client.run({...t,active_skills:run.active_skills},run.prompt,attachments)) return false
+    set(s => change(s,id,current => runStarted({...current,active_skills:run.active_skills},run.prompt)))
     return true
   },
   decide: (id,action,decision) => {

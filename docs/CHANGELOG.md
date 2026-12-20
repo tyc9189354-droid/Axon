@@ -5,6 +5,9 @@ Not a product release log until the application is runnable and verified.
 ## Unreleased — 2026-12-20
 
 ### Added
+- Phase 5 explicit opt-in media: fixed-origin approval-gated cloud video adapter, deterministic local keyframes, local speech, Ken Burns MP4, UTF-8 SRT, bounded output and semaphore.
+- Lazy gallery with local signature-checked Blob previews, media playback/download, /media activation and paid HITL display.
+- Optional Linux media tests verify actual local render, mock paid boundary and real Chromium; no external provider calls.
 - Phase 4 live React client, strict event parser, per-thread reconnect, exact pending approval, artifacts/downloads, local Monaco preview/diff and React Flow.
 - Native Tauri prepared uv sidecar supervisor, random session token, authenticated loopback readiness, single local IPC and parent pipe/process-tree cleanup.
 - Browser offline E2E gate and native sidecar lifecycle tests.
@@ -12,7 +15,7 @@ Not a product release log until the application is runnable and verified.
 - Approval-bound project file read/write/delete/mkdir, offline fresh venv/syntax diagnostics, bounded subprocess output and process-tree cleanup.
 - Protected REST metadata/state/file range and JSON WS transport, persistent sequence counters, reconnect, cancel and socket-bound HITL.
 - Phase 2 ModelRouter with explicit modes, lazy local/Gemini adapters, MockLLM, circuit cooldown, capability-aware context compaction and bounded approved diagnostics.
-- Metadata-only discovery and explicit skill activation/load/dispatch with guarded output. Media remains disabled.
+- Metadata-only discovery and explicit skill activation/load/dispatch with guarded output. Media was metadata-only through Phase 4; Phase 5 default remains disabled until configured.
 - Actual in-process LangGraph supervisor, model-only reader/coder plans, SQLite WAL checkpoint, persisted HITL and audit, resume/cancel/replay handling.
 - Offline Phase 2 tests, developer configuration template and core guide.
 - Phase 1 FastAPI health/lifespan, typed AgentState and validated wire contracts; uv lock and offline tests.
