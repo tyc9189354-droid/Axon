@@ -29,6 +29,7 @@ Statuses: READY (dependencies done, unclaimed), TODO (not ready), ACTIVE (claime
 | AX-071 | 7 | REVIEW | Security/QA | AX-070 | Verify installers on target devices, signing/notarization and download/release gate |
 | AX-080 | 8 | TODO | Desktop/Security | AX-071 | Signed updater, key provisioning, signed upgrade and tamper rejection tests |
 | AX-090 | 9 | REVIEW | Desktop/Backend/Frontend | AX-062 | Desktop GitHub App device login and bounded user-approved file pull and atomic commit upload |
+| AX-100 | 10 | REVIEW | Lead/Backend/Frontend | AX-062 | Explicit GitHub skill, full-history managed Git, branches/conflicts, PR and Actions, approved local source repair |
 
 ## Handoff log template
 
@@ -120,3 +121,7 @@ Phase 8 candidate: updater-validation ab19163f89ae140d183a932f1e842cdd04a07a73 p
 AX-080 follow-up: one-time local signing-key generation, independently verified candidate manifest and real ephemeral signature rejection CI. Production key must be generated and provisioned by owner on trusted computer. Signed release candidates remain non-public until owner credentials and installed update acceptance gates complete. GitHub IDE repository operations are separate from updater signing and from the existing optional SSH onboarding; scope pending owner selection.
 
 Phase 9 AX-090 claim: owner requests direct GitHub file upload and pull. Lead/this session owns backend/app/github/, backend/app/api/github_sync.py, desktop route registration, frontend GitHub panel/client, tests, docs and CI. Baseline main 42a1ac67d1db1256ef0db02a652911bf7a0492ee; validation branch github-validation. No changes to spec or model-facing tools. Actual GitHub App registration and live private repository testing remain owner-controlled.
+
+Phase 10 AX-100 claim and handoff: owner requests native-language GitHub and full Git collaboration. Lead/session owns backend/app/github/worktree.py, backend/app/skills/github/, graph/lifespan/registry, related UI, tests and docs. Baseline github-validation fe5fa8e46e1933405aa6e071ac489292fda5058e (all nine Phase 9 CI checks passed; live GitHub setup still pending). New candidate includes full-history ordinary Git worktrees, Git branch/status/diff/conflict resolution, approved PR/reviews and Actions status/rerun, and local-only source repair. Validation uses real local Git and mock GitHub. Live OAuth, actual authenticated GitHub transfer and installed desktop testing remain pending.
+
+Phase 10 local evidence: 236 backend/SSH/GitHub tests passed, one Windows-native ACL test skipped on Linux, 158 additional subtests; after adding local PR review/session-binding coverage, focused GitHub suite 25/25 passed. Real local Git bare remote integration, 23 frontend tests, production build, governance, and six Chromium E2E tests passed. First browser run exposed the existing single-use socket rotation after rejection; reran with explicit resubmit after reconnect as required by the transport contract. Validation branch github-agent-validation; main integration and live authenticated repository smoke tests remain review gates.

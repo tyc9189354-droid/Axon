@@ -50,3 +50,11 @@ test('slash activates only ready Media skill, preserves ordinary prompt and disa
   assert.equal(prepareMediaRun(['media'],'local video',['documents/sensitive.pdf'],[ready]).ok,false)
   assert.deepEqual(prepareMediaRun([],'/mediax',[],[{...ready,dependencies_ready:false}]),{ok:true,prompt:'/mediax',active_skills:[]})
 })
+
+test('explicit GitHub slash enables only GitHub, rejects attachments and mixed skills',()=>{
+  const github={id:'github',name:'GitHub',description:'GitHub',dependencies_ready:true}
+  assert.deepEqual(prepareMediaRun([],'/github clone owner/repo',[],[github]),{ok:true,prompt:'clone owner/repo',active_skills:['github']})
+  assert.equal(prepareMediaRun([],'/github clone owner/repo',['documents/secret.txt'],[github]).ok,false)
+  assert.equal(prepareMediaRun(['media'],'/github clone owner/repo',[],[github]).ok,false)
+  assert.equal(prepareMediaRun([],'/github clone owner/repo',[],[]).ok,false)
+})

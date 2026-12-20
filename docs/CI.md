@@ -36,3 +36,5 @@ Commands and dependency pins must be committed by component owners once manifest
 ## Integration
 
 Run local checks, review diffs and integrate through a PR or authorized checked fast-forward. After CI is enabled and stable, repository owner should configure required checks on main (governance initially, then application checks). Do not bypass failures or assume branch protection is configured. Never expose secrets to fork PRs; use read-only permissions by default. Do not put credentials or artifacts from private workspaces in CI logs. Pin action versions deliberately and review upgrades. Do not report a successful remote run until observed.
+
+Phase 10 extends github_tests on all three backend runners with real temporary Git bare repositories, branch/commit/push/merge conflicts, validation and one-shot graph approval against mocked GitHub PR/Actions APIs. Browser github_e2e checks explicit natural-language activation and rejection/approval through production frontend. No real GitHub access or model-provider calls are made.

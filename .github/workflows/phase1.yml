@@ -2,7 +2,7 @@ name: Axon regression checks
 
 on:
   push:
-    branches: [main, phase1-validation, phase2-validation, phase3-validation, phase4-validation, phase5-validation, ssh-validation, release-validation, updater-validation, github-validation]
+    branches: [main, phase1-validation, phase2-validation, phase3-validation, phase4-validation, phase5-validation, ssh-validation, release-validation, updater-validation, github-validation, github-agent-validation]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -36,7 +36,7 @@ jobs:
         working-directory: backend
         run: uv run --locked pytest -q ssh_tests
 
-      - name: Test desktop GitHub login and file sync (mocked GitHub)
+      - name: Test GitHub login, local Git workflow and agent approval (mocked GitHub API)
         working-directory: backend
         run: uv run --locked pytest -q github_tests
 

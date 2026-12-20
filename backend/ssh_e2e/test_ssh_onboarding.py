@@ -25,13 +25,13 @@ from ssh_tests.test_ssh_api import make_host_key
 
 
 @contextmanager
-def native_backend(tmp_path):
+def native_backend(tmp_path, router=None):
     tmp_path = tmp_path.resolve()
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     token = secrets.token_urlsafe(32)
     app = create_app(
-        router=ModelRouter(local=MockLLM([route(answer="Unexpected model call.")])),
+        router=router or ModelRouter(local=MockLLM([route(answer="Unexpected model call.")])),
         workspace_root=workspace,
         session_token=token,
         ssh_setup_root=tmp_path / "identities",

@@ -54,18 +54,23 @@ export function PendingDiff({action,connected}:{action:PendingAction;connected:b
   const [preview,setPreview]=useState<Preview|null>(null)
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
-  if(op?.op!=='write'||typeof op.content!=='string'||!safePath(op.path,['projects'])||!pre) return null
-  const path=op.path, proposed=op.content
+  const repair=record(action.repair)
+  const fixing=action.kind==='github_operation'&&op?.op==='repair'&&typeof repair?.content==='string'
+  const pathCandidate=fixing?`projects/git/${String(op?.owner).toLowerCase()}/${String(op?.repository).toLowerCase()}/${String(op?.path)}`:op?.path
+  const proposedCandidate=fixing?repair?.content:op?.content
+  if((!fixing&&op?.op!=='write')||typeof proposedCandidate!=='string'||!safePath(pathCandidate,['projects'])||!pre) return null
+  const path:string=pathCandidate, proposed:string=proposedCandidate
+  const exactDigest=fixing?repair?.before:pre.sha256
   async function show(){
     setBusy(true);setError('')
     try{
       let original=''
-      if(pre?.kind!=='missing'){
+      if(fixing||pre?.kind!=='missing'){
         const blob=await client.file(path,previewLimit)
         const bytes=await blob.arrayBuffer()
         // Only call this a diff against the approved snapshot when bytes match.
         const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).map(x=>x.toString(16).padStart(2,'0')).join('')
-        if(typeof pre?.sha256!=='string'||digest!==pre.sha256) throw Error('Snapshot changed')
+        if(typeof exactDigest!=='string'||digest!==exactDigest) throw Error('Snapshot changed')
         original=new TextDecoder('utf-8',{fatal:true}).decode(bytes)
       }
       setPreview({path,text:proposed,original})

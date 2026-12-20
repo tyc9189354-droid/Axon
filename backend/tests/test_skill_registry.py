@@ -18,7 +18,7 @@ class RegistryDiscoveryTests(unittest.TestCase):
     def test_packaged_media_is_metadata_only(self) -> None:
         with patch("app.skills.registry.importlib.import_module") as importer:
             registry = SkillRegistry()
-            metadata = registry.metadata()
+            metadata = [row for row in registry.metadata() if row["id"] == "media"]
             self.assertEqual(
                 set(metadata[0]), {"id", "name", "description", "dependencies_ready"}
             )

@@ -68,7 +68,7 @@ def test_rest_auth_origin_state_metadata_and_range(tmp_path):
         assert client.get("/api/skills", headers={"Authorization": "Bearer wrong"}).status_code == 401
         assert client.get("/api/skills", headers=AUTH | {"Origin": "https://evil.example"}).status_code == 403
         assert client.get(f"/api/skills?token={TOKEN}").status_code == 401
-        assert client.get("/api/skills", headers=AUTH | {"Origin": "http://localhost:1420"}).json()[0]["id"] == "media"
+        assert "media" in [row["id"] for row in client.get("/api/skills", headers=AUTH | {"Origin": "http://localhost:1420"}).json()]
         assert client.get(f"/api/threads/{thread}/state", headers=AUTH).status_code == 404
         assert client.get("/api/threads/wrong/state", headers=AUTH).status_code == 400
         assert client.get("/health").json()["runtime_ready"]

@@ -51,6 +51,7 @@ export default function GitHubSync({connected}:{connected:boolean}){
           <button className="secondary-button" disabled={busy} onClick={()=>void run({action:'disconnect'},r=>{status(r);setCode('')})}>Cancel</button></div>
         </>}
         <small>Requires an owner-registered GitHub App with device flow and repository Contents permission. No token is stored in the renderer.</small>
+        <p>For full Git history, branches, PRs or Actions, connect here, close this panel and use /github in chat. Full Git operations need Git installed; pull requests and Actions use the GitHub API.</p>
       </section>:<>
         <section className="ssh-section"><p>Connected as <strong>{login}</strong></p><button className="secondary-button" disabled={busy} onClick={()=>void run({action:'disconnect'},r=>{status(r);setPlan(null);setFiles([])})}>Disconnect</button></section>
         <section className="ssh-section">

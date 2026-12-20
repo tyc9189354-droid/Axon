@@ -111,6 +111,7 @@ class SkillRegistry:
         *,
         importer: Callable[[str], ModuleType] | None = None,
         dependency_probe: Callable[[str], bool] | None = None,
+        github_enabled: bool = False,
     ) -> None:
         try:
             self._root = (root if root is not None else Path(__file__).parent).resolve(
@@ -122,6 +123,7 @@ class SkillRegistry:
             raise SkillRegistryError("Skill registry root must be a directory")
         self._importer = importer or importlib.import_module
         self._dependency_probe = dependency_probe or _installed
+        self._github_enabled = github_enabled
         self._manifests = self._discover()
 
     def _discover(self) -> dict[str, _Manifest]:
@@ -183,6 +185,8 @@ class SkillRegistry:
 
     def _ready(self, manifest: _Manifest) -> bool:
         if not manifest.enabled or not manifest.implemented:
+            return False
+        if manifest.id == "github" and self._root == Path(__file__).parent.resolve() and not self._github_enabled:
             return False
         if manifest.id == "media" and self._root == Path(__file__).parent.resolve():
             # Operator opt-in: keep the default core environment strictly

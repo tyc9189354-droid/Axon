@@ -89,6 +89,8 @@ class GitHubSync:
         self.lock = asyncio.Lock()
         self.token = None
         self.login = None
+        self.session_id = None
+        self.user_id = None
         self.expires = 0.0
         self.device = None
         self.plan = None
@@ -116,7 +118,7 @@ class GitHubSync:
                         if len(raw) + len(chunk) > MAX_RESPONSE:
                             raise SyncError("GitHub response exceeds limit.")
                         raw.extend(chunk)
-                    return json.loads(raw)
+                    return json.loads(raw) if raw else {}
         except (httpx.HTTPError, ValueError, TypeError) as exc:
             if isinstance(exc, SyncError):
                 raise
@@ -125,6 +127,8 @@ class GitHubSync:
     def disconnect(self):
         self.token = self.login = self.device = self.plan = None
         self.expires = 0.0
+        self.session_id = None
+        self.user_id = None
 
     def status(self):
         if self.token and self.expires <= time.monotonic():
@@ -175,6 +179,9 @@ class GitHubSync:
             if not matching(user.get("login"), OWNER):
                 raise SyncError("Invalid GitHub account.")
             self.login = user["login"]
+            if type(user.get("id")) is int and 0 < user["id"] < 2**63:
+                self.user_id = user["id"]
+            self.session_id = secrets.token_urlsafe(24)
         except Exception:
             self.disconnect()
             raise

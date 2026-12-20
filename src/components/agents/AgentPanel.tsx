@@ -9,16 +9,18 @@ import { ArtifactList } from '../editors/ArtifactPreview'
 const MediaGallery=lazy(()=>import('../skills/media/MediaGallery.tsx'))
 
 export function AgentPanel({thread,skills,connected,onToggle}:{thread:LiveThread;skills:Skill[];connected:boolean;onToggle:(skill:string,enabled:boolean)=>void}){
+  const githubActive=thread.active_skills.includes('github')
   const mediaActive=thread.active_skills.includes('media')
   const media=thread.artifacts.filter(a=>mediaInfo(a)!==null)
   const ordinary=thread.artifacts.filter(a=>mediaInfo(a)===null)
   const nodes:Node[]=[
-    {id:'supervisor',position:{x:mediaActive?120:60,y:0},data:{label:'Supervisor'}},
+    {id:'supervisor',position:{x:mediaActive||githubActive?120:60,y:0},data:{label:'Supervisor'}},
     {id:'reader',position:{x:0,y:85},data:{label:'Reader'}},
     {id:'coder',position:{x:120,y:85},data:{label:'Coder'}},
+    ...(githubActive?[{id:'skill:github',position:{x:240,y:85},data:{label:'GitHub'}}]:[]),
     ...(mediaActive?[{id:'skill:media',position:{x:240,y:85},data:{label:'Media'}}]:[]),
   ].map(n=>({...n, className:thread.agent===n.id?'flow-active':'flow-node',style:{width:110}}))
-  const edges:Edge[]=[{id:'sr',source:'supervisor',target:'reader'},{id:'sc',source:'supervisor',target:'coder'},...(mediaActive?[{id:'sm',source:'supervisor',target:'skill:media'}]:[])]
+  const edges:Edge[]=[{id:'sr',source:'supervisor',target:'reader'},{id:'sc',source:'supervisor',target:'coder'},...(githubActive?[{id:'sg',source:'supervisor',target:'skill:github'}]:[]),...(mediaActive?[{id:'sm',source:'supervisor',target:'skill:media'}]:[])]
     .map(e=>({...e,animated:connected&&thread.status==='running'&&thread.agent===e.target}))
   const busy=['running','awaiting_approval'].includes(thread.status)
   return <aside className="agent-panel" aria-label="Agent inspector">

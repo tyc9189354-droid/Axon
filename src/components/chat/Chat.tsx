@@ -8,6 +8,7 @@ import { prepareMediaRun } from '../../stores/mediaMode.ts'
 const EXAMPLES = [
   { name:'Read a document', prompt:'Summarize the attached document into a structured brief.'},
   { name:'Work on a project', prompt:'Plan a small coding task and identify tests.'},
+  { name:'Work with GitHub', prompt:'/github Clone owner/repository branch main'},
   { name:'Explain an architecture', prompt:'Outline the components of a local-first application.'},
 ]
 type Props = { thread: LiveThread; link: LinkStatus; skills: Skill[]; onSubmit: (input:string,attachments:string[])=>boolean;
@@ -66,6 +67,7 @@ export function Chat({thread,link,skills,onSubmit,onDecide,onCancel}: Props) {
       {thread.pending && <section className="approval-panel" aria-label="Pending action">
         <h2>Action requires approval</h2>
         {thread.pending.kind==='media_cloud_generation'?<p>Paid cloud media generation may incur charges and sends the exact prompt below to the configured cloud provider. Approve only if you consent to both.</p>:<p>Review the exact backend-proposed action before approving. This includes the target and proposed content.</p>}
+        {thread.pending.kind==='github_operation'&&<p>GitHub operations may change the local workspace or remote repository. Rerunning Actions can consume your GitHub Actions allowance. Review the repo, branch, operation and exact changes.</p>}
         <pre>{JSON.stringify(thread.pending,null,2)}</pre>
         <PendingDiff key={thread.pending.action_id} action={thread.pending} connected={online}/>
         {!thread.approvalReady && <p role="status">Waiting for the backend to offer this action on the current connection. Reconnect if needed.</p>}
@@ -80,6 +82,7 @@ export function Chat({thread,link,skills,onSubmit,onDecide,onCancel}: Props) {
         <label className="sr-only" htmlFor="prompt">Describe a task</label>
         <textarea id="prompt" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Describe a task…" rows={3} maxLength={8000}/>
         {skills.some(s=>s.id==='media'&&s.dependencies_ready)&&<p className="conversation-note">{thread.active_skills.includes('media')?'Media is enabled for this session; turn it off in On-demand skills to return to ordinary tasks.':'Use /media followed by a prompt, or enable Media in On-demand skills.'}</p>}
+        {skills.some(s=>s.id==='github'&&s.dependencies_ready)&&<p className="conversation-note">Connect in GitHub, then use /github with a repository and task. Review each operation; turn GitHub off in On-demand skills for ordinary chat.</p>}
         <label htmlFor="attachments" className="attachment-label">Document attachment paths (optional)</label>
         <textarea id="attachments" className="attachment-input" value={attachments} onChange={e=>setAttachments(e.target.value)} rows={1} maxLength={4100} placeholder="documents/notes.pdf" />
         <div className="composer-footer">

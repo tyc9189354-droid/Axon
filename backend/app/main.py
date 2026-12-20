@@ -54,7 +54,7 @@ def create_app(
         # supply a SESSION_TOKEN manually when Tauri is not running.
         application.state.session_token = session_token if session_token is not None else os.environ.get("SESSION_TOKEN")
         effective_router = router if router is not None else build_model_router()
-        effective_registry = registry if registry is not None else SkillRegistry()
+        effective_registry = registry if registry is not None else SkillRegistry(github_enabled=ssh_setup_root is not None)
         async with aiosqlite.connect(database, timeout=5) as checkpoint_connection:
             await _configure_sqlite(checkpoint_connection)
             async with aiosqlite.connect(database, timeout=5) as audit_connection:
@@ -66,7 +66,7 @@ def create_app(
                 if ssh_setup_root is not None:
                     application.state.ssh_audit = audit
                 graph_service = GraphService(
-                    build_graph(effective_router, effective_registry, audit, checkpointer, root),
+                    build_graph(effective_router, effective_registry, audit, checkpointer, root, getattr(application.state, 'github_sync', None)),
                     effective_registry, audit, root,
                 )
                 application.state.graph_service = graph_service
@@ -90,6 +90,8 @@ def create_app(
                         application.state.core_graph_ready = False
                         await transport.close()
                         await graph_service.close()
+                        if hasattr(application.state, "github_sync"):
+                            application.state.github_sync.disconnect()
                         for logger in loggers:
                             logger.removeFilter(redactor)
 

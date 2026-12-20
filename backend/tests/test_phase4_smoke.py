@@ -40,7 +40,7 @@ def test_live_loopback_modes_restore_coder_write_and_file_download(tmp_path):
         with httpx.Client(base_url=backend.base, headers=headers, trust_env=False) as client:
             assert client.get("/health").json()["runtime_ready"]
             assert client.get("/api/skills", headers={"Authorization": "Bearer wrong"}).status_code == 401
-            assert client.get("/api/skills").json()[0]["dependencies_ready"] is False
+            assert next(row for row in client.get("/api/skills").json() if row["id"]=="media")["dependencies_ready"] is False
             with connect(ws_url, origin=ORIGIN, proxy=None) as ws:
                 ws.send(json.dumps(run(first, "local test")))
                 event_until(ws, first, "done")

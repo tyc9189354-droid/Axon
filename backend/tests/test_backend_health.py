@@ -30,8 +30,8 @@ class HealthSmokeTests(unittest.TestCase):
             self.assertFalse(response.json()["runtime_ready"])
             self.assertEqual(response.json()["local_llm"], "not_configured")
             self.assertTrue(response.json()["core_graph_ready"])
-            self.assertEqual(response.json()["skills"][0]["id"], "media")
-            self.assertFalse(response.json()["skills"][0]["dependencies_ready"])
+            self.assertIn("media", [row["id"] for row in response.json()["skills"]])
+            self.assertFalse(next(row for row in response.json()["skills"] if row["id"]=="media")["dependencies_ready"])
         self.assertFalse(application.state.lifespan_active)
 
     def test_secrets_are_never_returned(self) -> None:
