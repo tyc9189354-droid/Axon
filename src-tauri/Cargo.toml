@@ -10,7 +10,12 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+getrandom = "0.2"
+# Windows creates the process suspended and attaches it to a Job Object before
+# resuming; Unix creates a separate process group.
+command-group = "=5.0.1"
 
-# The Tauri CLI uses embedded frontend assets for production builds.
 [features]
 custom-protocol = ["tauri/custom-protocol"]

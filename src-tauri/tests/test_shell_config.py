@@ -1,4 +1,4 @@
-"""Phase 1 static shell checks (not a native runtime/build test)."""
+"""Phase 4 shell contract checks; native process tests live in sidecar.rs."""
 import json
 from pathlib import Path
 import struct
@@ -21,13 +21,13 @@ class ShellConfigTests(unittest.TestCase):
         self.assertEqual(build["frontendDist"], "../dist")
         self.assertEqual(self.conf["app"]["windows"][0]["label"], "main")
 
-    def test_local_capability_has_no_native_privileges(self):
+    def test_local_capability_exposes_only_backend_connection(self):
         self.assertFalse(self.conf["app"]["withGlobalTauri"])
         self.assertEqual(self.conf["app"]["security"]["capabilities"], ["main"])
         self.assertEqual(self.cap["identifier"], "main")
         self.assertEqual(self.cap["windows"], ["main"])
         self.assertTrue(self.cap["local"])
-        self.assertEqual(self.cap["permissions"], [])
+        self.assertEqual(self.cap["permissions"], ["allow-backend-connection"])
         self.assertNotIn("remote", self.cap)
         self.assertFalse(self.conf["bundle"]["active"])
 
@@ -39,7 +39,8 @@ class ShellConfigTests(unittest.TestCase):
             if (parts := part.split())
         }
         self.assertEqual(directives["script-src"], ["'self'"])
-        self.assertEqual(directives["connect-src"], ["'self'"])
+        self.assertEqual(directives["connect-src"], ["'self'", "ipc:", "http://ipc.localhost", "http://127.0.0.1:*", "ws://127.0.0.1:*"])
+        self.assertEqual(directives["worker-src"], ["'self'", "blob:"])
         self.assertEqual(directives["object-src"], ["'none'"])
         self.assertEqual(directives["frame-src"], ["'none'"])
         self.assertNotIn("http://localhost:1420", csp)
@@ -47,10 +48,27 @@ class ShellConfigTests(unittest.TestCase):
 
     def test_no_shell_plugins(self):
         manifest = tomllib.loads((ROOT / "Cargo.toml").read_text())
-        self.assertEqual(set(manifest["dependencies"]), {"tauri"})
+        self.assertEqual(set(manifest["dependencies"]), {"tauri", "serde", "serde_json", "getrandom", "command-group"})
         self.assertEqual(set(manifest["build-dependencies"]), {"tauri-build"})
         self.assertEqual(manifest["dependencies"]["tauri"]["features"], [])
         self.assertEqual(manifest["package"]["version"], self.conf["version"])
+
+    def test_ipc_and_trusted_child_contract(self):
+        source = (ROOT / "src/main.rs").read_text()
+        build = (ROOT / "build.rs").read_text()
+        sidecar = (ROOT / "src/sidecar.rs").read_text()
+        self.assertIn('generate_handler![backend_connection]', source)
+        self.assertIn('window.label() != "main"', source)
+        self.assertIn('WindowEvent::CloseRequested', source)
+        self.assertIn('RunEvent::ExitRequested', source)
+        self.assertIn('commands(&["backend_connection"])', build)
+        self.assertIn('["run", "--locked", "--no-sync", "python", "-m", "app.sidecar"]', sidecar)
+        self.assertIn('getrandom::getrandom', sidecar)
+        self.assertIn('.kill_on_drop(true)', sidecar)
+        self.assertIn('command.group_spawn()', sidecar)
+        self.assertIn('Authorization: Bearer {token}', sidecar)
+        self.assertIn('Stdio::null()', sidecar)
+        self.assertIn('"UV_OFFLINE", "true"', sidecar)
 
     def test_native_icons_present_with_valid_headers(self):
         self.assertEqual(self.conf["bundle"]["icon"], ["icons/icon.png", "icons/icon.ico"])

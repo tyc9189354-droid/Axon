@@ -17,8 +17,8 @@ Statuses: READY (dependencies done, unclaimed), TODO (not ready), ACTIVE (claime
 | AX-030 | 3 | DONE | Reader/Coder | AX-021 | Reader PDF/web pipeline, lazy fastembed and LanceDB lock; artifact and offline retrieval tests |
 | AX-031 | 3 | DONE | Reader/Coder | AX-021 | Coder tools, venv, UTF-8, 60s timeout, approval/audit and descendant termination tests |
 | AX-032 | 3 | DONE | Backend | AX-021, AX-022 | REST/WS events, authenticated range streaming, cancel and reconnect protocol tests |
-| AX-040 | 4 | READY | Frontend | AX-012, AX-032 | Store per thread, live chat, HITL, artifacts, editor/diff, graph; mocked and integrated UI tests |
-| AX-041 | 4 | READY | Desktop | AX-013, AX-032 | Sidecar port/token, launch/stop/close and process-tree checks on Windows/macOS |
+| AX-040 | 4 | ACTIVE | Frontend | AX-012, AX-032 | Store per thread, live chat, HITL, artifacts, editor/diff, graph; mocked and integrated UI tests |
+| AX-041 | 4 | ACTIVE | Desktop | AX-013, AX-032 | Sidecar port/token, launch/stop/close and process-tree checks on Windows/macOS |
 | AX-042 | 4 | TODO | Security/QA | AX-030, AX-031, AX-040, AX-041 | Offline end-to-end checks for modes, isolation, HITL, reconnect, cancel and skill inactivity |
 | AX-050 | 5 | TODO | Skills | AX-022, AX-042 | Optional media agent, local fallback and GPU mutex; mocked cloud and opt-in tests |
 | AX-051 | 5 | TODO | Frontend | AX-050 | Media gallery/player for explicit media artifacts; no inactive media dependency load |
@@ -62,3 +62,8 @@ Phase 3 handoffs:
 - Lead: local integrated 174 backend tests plus 158 subtests, four frontend tests, five desktop static tests and production frontend build passed. Governance passed; initial validation candidate 0ba525ca3ddbdf3bf5ece6178e71df782b153231 passed Linux and Windows backend, but macOS exposed ASGI cancellation during WebSocket disconnect. Fixed by structured AnyIO peer task group, shielded commit/cancellation and regression test (local a1c396f); corrected candidate cbe348eb88fa800efcc3e761611270c95dbfe886 passed all six regression jobs and governance ([Phase 3 regression CI](https://github.com/tyc9189354-droid/Axon/actions/runs/50571809944) and [governance CI](https://github.com/tyc9189354-droid/Axon/actions/runs/50571809956)). Linux, Windows and macOS each ran 174 backend tests and 158 subtests without skips; both Tauri compile checks succeeded. Local actual loopback HTTP/WS smoke also passed. Original spec unchanged. For scope limitations and safe defaults see [TOOLS.md](TOOLS.md).
 
 Phase 4 readiness: AX-040 and AX-041 are READY; AX-042 remains TODO until both are implemented. Full arbitrary project execution, OS isolation, dynamic browser retrieval, model streaming/usage and real provider/embedding verification remain open scope, not certified by this gate.
+
+Phase 4 claims (remote base 769847db4525698381b7594460466699e29e7e1d; local baseline 020ac8e):
+- AX-040 / phase4_frontend: agent/ax040, exclusive src/, package manifest/lock and frontend build config.
+- AX-041 / phase4_desktop: agent/ax041, exclusive src-tauri/.
+- Lead: backend sidecar startup/readiness contract, shared integration, CI and docs. AX-042 begins only after both component handoffs.

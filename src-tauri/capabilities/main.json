@@ -1,7 +1,11 @@
 {
   "identifier": "main",
-  "description": "The Phase 1 main window has no native IPC permissions.",
+  "description": "Only the local main window can obtain its owned sidecar connection.",
   "local": true,
-  "windows": ["main"],
-  "permissions": []
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-backend-connection"
+  ]
 }

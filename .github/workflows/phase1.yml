@@ -2,7 +2,7 @@ name: Axon regression checks
 
 on:
   push:
-    branches: [main, phase1-validation, phase2-validation, phase3-validation]
+    branches: [main, phase1-validation, phase2-validation, phase3-validation, phase4-validation]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -79,3 +79,5 @@ jobs:
         run: rustc --version
       - name: Compile-check Tauri shell
         run: cargo check --manifest-path src-tauri/Cargo.toml --features custom-protocol
+      - name: Test native sidecar lifecycle
+        run: cargo test --manifest-path src-tauri/Cargo.toml --bin axon --features custom-protocol
