@@ -1,6 +1,6 @@
 # Axon task board
 
-Baseline: specification v1.6. Phase 1 foundations are verified. Phase 2 in-process core is implemented and verified locally and across the validation CI matrix; Phase 3 restricted reader/coder tools and authenticated transport are verified locally and on the native CI matrix. Phase 4 live studio, sidecar and offline integrated QA are verified locally and on the validation CI matrix. Scope limitations remain documented.
+Baseline: specification v1.6. Phase 1 foundations are verified. Phase 2 in-process core is implemented and verified locally and across the validation CI matrix; Phase 3 restricted reader/coder tools and authenticated transport are verified locally and on the native CI matrix. Phase 4 live studio, sidecar and offline integrated QA are verified locally and on the validation CI matrix. Phase 5 optional media generation and lazy gallery are verified locally and on the CI matrix (actual media generation on Linux). Scope limitations remain documented.
 
 Statuses: READY (dependencies done, unclaimed), TODO (not ready), ACTIVE (claimed), REVIEW (candidate available), BLOCKED (reason documented), DONE (verified integrated). A role is not a live session assignment. Lead owns the canonical board and updates status/dependencies after every integration. On claim add session, branch, baseline SHA and exact paths in the handoff log.
 
@@ -20,8 +20,8 @@ Statuses: READY (dependencies done, unclaimed), TODO (not ready), ACTIVE (claime
 | AX-040 | 4 | DONE | Frontend | AX-012, AX-032 | Store per thread, live chat, HITL, artifacts, editor/diff, graph; mocked and integrated UI tests |
 | AX-041 | 4 | DONE | Desktop | AX-013, AX-032 | Sidecar port/token, launch/stop/close and process-tree checks on Windows/macOS |
 | AX-042 | 4 | DONE | Security/QA | AX-030, AX-031, AX-040, AX-041 | Offline end-to-end checks for modes, isolation, HITL, reconnect, cancel and skill inactivity |
-| AX-050 | 5 | REVIEW | Skills | AX-022, AX-042 | Optional media agent, local fallback and GPU mutex; mocked cloud and opt-in tests |
-| AX-051 | 5 | TODO | Frontend | AX-050 | Media gallery/player for explicit media artifacts; no inactive media dependency load |
+| AX-050 | 5 | DONE | Skills | AX-022, AX-042 | Optional media agent, local fallback and GPU mutex; mocked cloud and opt-in tests |
+| AX-051 | 5 | DONE | Frontend | AX-050 | Media gallery/player for explicit media artifacts; no inactive media dependency load |
 
 ## Handoff log template
 
@@ -85,9 +85,12 @@ Phase 5 claim (remote main c8f49ef9d59b756b656c0fbc3835c901891cd761; local basel
 - Lead: optional dependency manifest/lock, desktop CSP, documentation, CI and checked integration.
 
 
-Phase 5 implementation handoffs (remote CI pending):
+Phase 5 implementation handoffs:
 - AX-050 / media: agent/ax050-media, 7863a2d; actual local fallback (2 PNG, H.264/AAC MP4 and SRT); fixed-origin cloud adapter mocked, semaphore/cancellation tests. Eight targeted tests passed.
 - AX-050 / graph: agent/ax050-graph, 0c7853f; exact persisted paid HITL, inactive readiness, validated artifacts, no attachment/cloud bypass. Integrated optional media suite 25/25 passed.
 - AX-051 / frontend: agent/ax051, 9009e9e; gallery, media-only Blob display, slash/checkbox ready activation and exact paid prompt. 15/15 frontend tests and build passed.
 - QA: agent/ax050-qa, 0d0342e and cc37578; actual Chromium 2/2 media E2E passed (local MP4 metadata, image preview, download, session/SQLite restore, mock cloud approval/reject). No paid calls.
-- Lead: lock optional extra, CSP, CI, full backend 177 tests plus 158 subtests and six static native configuration checks passed. Original spec unchanged. Full candidate CI required before DONE.
+- Lead: lock optional extra, CSP, CI, full backend 177 tests plus 158 subtests and six static native configuration checks passed. Original spec unchanged. Full candidate CI completed before DONE.
+
+
+Phase 5 verified integration: candidate 8b4b9b2b201535672b9559f352b783c6a5f79f2f passed all nine CI jobs: [regression](https://github.com/tyc9189354-droid/Axon/actions/runs/50634518229) and [governance](https://github.com/tyc9189354-droid/Axon/actions/runs/50634518182). Linux/Windows/macOS each backend 177 tests and 158 subtests; frontend 15 tests and production build; Chromium core E2E 3 tests; Linux optional media 27 tests (including 2 real Chromium media E2E); Windows/macOS each six static and three native lifecycle tests with cargo check. No skips. macOS five dependency deprecation warnings; Monaco build chunk-size warning. All scheduled Phase 0–5 tasks are DONE within documented scope; real cloud inference, native media generation on macOS/Windows, native GUI/installer, full OS sandbox and Cargo.lock remain outside this gate. No release tag.
