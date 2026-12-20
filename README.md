@@ -16,6 +16,7 @@ Local-first desktop AI studio with a modular multi-agent core and explicitly act
 - [Security foundation](docs/SECURITY.md) — path and token validation, threat model.
 - [Desktop shell](docs/DESKTOP.md) — native prerequisites and commands.
 - [Phase 3 tools and transport](docs/TOOLS.md) — local runtime, restrictions and API examples.
+- [First-launch SSH setup](docs/SSH.md) — Windows/macOS, optional GitHub, pinned remote host and OS-managed inbound setup.
 - [Phase 5 media](docs/MEDIA.md) — opt-in configuration, local fallback, approval, media preview and tests.
 - [Phase 2 core](docs/CORE.md) — model configuration, offline core demo, checkpoint and approval semantics.
 

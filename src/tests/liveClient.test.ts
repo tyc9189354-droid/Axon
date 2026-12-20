@@ -24,12 +24,16 @@ function harness(){
   let threads:Record<string,LiveThread>={[a]:newThread(a),[b]:newThread(b)}
   let status:LinkStatus='disconnected'
   const snapshots=new Map<string,unknown>()
+  const sshStatus={platform:'windows',initialized:false,completed:false,client_available:true,remote_public_key:null,github_public_key:null,remote_profile:null,server_status:'not_detected'}
+  let sshDelay:Promise<void>|null=null
   const calls:{url:string;options:RequestInit|undefined}[]=[]
   const sockets:MockSocket[]=[]
   const socketUrls:string[]=[]
   const fakeFetch=async(input:RequestInfo|URL,options?:RequestInit)=>{
     const url=String(input);calls.push({url,options})
     if(url.endsWith('/api/skills'))return Response.json([{id:'media',name:'Media',description:'Disabled',dependencies_ready:false}])
+    if(url.endsWith('/api/ssh/status')){if(sshDelay)await sshDelay;return Response.json(sshStatus)}
+    if(url.endsWith('/api/ssh/action'))return Response.json({ok:true,message:'Test response'})
     if(url.includes('/api/files?'))return new Response('file-content')
     const thread=Object.keys(threads).find(id=>url.includes(id))
     if(thread&&snapshots.has(thread))return Response.json(snapshots.get(thread))
@@ -42,7 +46,7 @@ function harness(){
     offer:(id,action)=>{if(sameAction(action,threads[id]!.pending))threads[id]={...threads[id]!,approvalReady:true}},
   },fakeFetch as typeof fetch,url=>{socketUrls.push(url);const socket=new MockSocket();sockets.push(socket);return socket})
   const connect=async()=>{await client.connect('http://127.0.0.1:8765','TEST-session-token');sockets.at(-1)!.open();await wait(()=>status==='connected')}
-  return {client,connect,sockets,socketUrls,calls,snapshots,threads:()=>threads,status:()=>status}
+  return {client,connect,sockets,socketUrls,calls,snapshots,sshDelay:(p:Promise<void>)=>{sshDelay=p},threads:()=>threads,status:()=>status}
 }
 
 test('loopback only and workspace-relative paths',()=>{
@@ -167,4 +171,36 @@ test('artifact fetch uses local authenticated URL, byte limit and abort signal',
     assert.equal(request.options?.signal?.aborted,true)
     await assert.rejects(h.client.file('media_outputs/a.png',1))
   } finally { h.client.disconnect() }
+})
+
+test('SSH setup uses fixed authenticated requests with no credential query parameters or mutation replay',async()=>{
+  const h=harness()
+  try {
+    await assert.rejects(h.client.sshStatus())
+    await h.connect()
+    const status=await h.client.sshStatus()
+    assert.equal(status.github_public_key,null)
+    const result=await h.client.sshAction({action:'test_remote'})
+    assert.deepEqual(result,{ok:true,message:'Action succeeded.'})
+    const requests=h.calls.filter(c=>c.url.includes('/api/ssh/'))
+    assert.deepEqual(requests.map(c=>new URL(c.url).pathname),['/api/ssh/status','/api/ssh/action'])
+    for(const r of requests){
+      assert.equal(new URL(r.url).search,'')
+      assert.equal((r.options?.headers as Record<string,string>).Authorization,'Bearer TEST-session-token')
+      assert.equal(r.options?.redirect,'error')
+      assert.equal(r.options?.credentials,'omit')
+    }
+    assert.equal(requests[0]?.options?.method,'GET')
+    assert.equal(requests[1]?.options?.method,'POST')
+    assert.equal(requests[1]?.options?.body,JSON.stringify({action:'test_remote'}))
+    await assert.rejects(h.client.sshAction({action:'open_github',url:'https://example.com'} as never))
+    const stop=new AbortController();stop.abort()
+    await assert.rejects(h.client.sshAction({action:'finish'},stop.signal))
+    let release!:()=>void
+    h.sshDelay(new Promise(r=>{release=r}))
+    const old=h.client.sshStatus()
+    h.client.disconnect();release()
+    await assert.rejects(old)
+    assert.equal(h.calls.filter(c=>c.url.endsWith('/api/ssh/action')).length,1)
+  } finally {h.client.disconnect()}
 })

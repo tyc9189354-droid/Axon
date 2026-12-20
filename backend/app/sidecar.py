@@ -17,6 +17,7 @@ import threading
 import uvicorn
 
 from app.main import create_app
+from app.api.ssh_setup import desktop_ssh_root
 from app.security import verify_session_token
 
 _GRACE_SECONDS = 8
@@ -34,7 +35,7 @@ async def serve() -> int:
     listener.listen(128)
     listener.setblocking(False)
     port = listener.getsockname()[1]
-    app = create_app(session_token=token)
+    app = create_app(session_token=token, ssh_setup_root=desktop_ssh_root())
     config = uvicorn.Config(
         app,
         host="127.0.0.1",

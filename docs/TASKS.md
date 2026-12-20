@@ -22,6 +22,9 @@ Statuses: READY (dependencies done, unclaimed), TODO (not ready), ACTIVE (claime
 | AX-042 | 4 | DONE | Security/QA | AX-030, AX-031, AX-040, AX-041 | Offline end-to-end checks for modes, isolation, HITL, reconnect, cancel and skill inactivity |
 | AX-050 | 5 | DONE | Skills | AX-022, AX-042 | Optional media agent, local fallback and GPU mutex; mocked cloud and opt-in tests |
 | AX-051 | 5 | DONE | Frontend | AX-050 | Media gallery/player for explicit media artifacts; no inactive media dependency load |
+| AX-060 | 6 | REVIEW | Desktop/Backend | AX-041, AX-042 | Isolated SSH identities, optional GitHub, pinned remote profile and OS-managed server setup |
+| AX-061 | 6 | TODO | Frontend | AX-060 | First-run SSH onboarding, explicit actions and status |
+| AX-062 | 6 | TODO | Security/QA | AX-060, AX-061 | Actual local key, protected API, browser onboarding and cross-platform CI |
 
 ## Handoff log template
 
@@ -94,3 +97,10 @@ Phase 5 implementation handoffs:
 
 
 Phase 5 verified integration: candidate 8b4b9b2b201535672b9559f352b783c6a5f79f2f passed all nine CI jobs: [regression](https://github.com/tyc9189354-droid/Axon/actions/runs/50634518229) and [governance](https://github.com/tyc9189354-droid/Axon/actions/runs/50634518182). Linux/Windows/macOS each backend 177 tests and 158 subtests; frontend 15 tests and production build; Chromium core E2E 3 tests; Linux optional media 27 tests (including 2 real Chromium media E2E); Windows/macOS each six static and three native lifecycle tests with cargo check. No skips. macOS five dependency deprecation warnings; Monaco build chunk-size warning. All scheduled Phase 0–5 tasks are DONE within documented scope; real cloud inference, native media generation on macOS/Windows, native GUI/installer, full OS sandbox and Cargo.lock remain outside this gate. No release tag.
+
+
+Phase 6 SSH onboarding claim (owner request: all three modes, GitHub optional; remote main 6fd1dc9ac42fda87561209622941704f12d57b0b):
+- AX-060 / SSH runtime: agent/ax060, exclusive backend/app/ssh/ and backend/ssh_tests/test_ssh_runtime.py.
+- AX-061 / frontend: agent/ax061-ssh-ui, exclusive src/. Prepare against agreed desktop API; integration after AX-060.
+- AX-062 / QA: agent/ax062-ssh-qa, exclusive SSH API and browser tests.
+- Lead: desktop-only REST wiring, audit, system settings handoff, CI and documentation.

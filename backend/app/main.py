@@ -36,6 +36,7 @@ def create_app(
     checkpoint_path: str | Path | None = None,
     workspace_root: str | Path | None = None,
     session_token: str | None = None,
+    ssh_setup_root: Path | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
@@ -62,6 +63,8 @@ def create_app(
                 await checkpointer.setup()
                 audit = AuditStore(audit_connection)
                 await audit.setup()
+                if ssh_setup_root is not None:
+                    application.state.ssh_audit = audit
                 graph_service = GraphService(
                     build_graph(effective_router, effective_registry, audit, checkpointer, root),
                     effective_registry, audit, root,
@@ -102,8 +105,8 @@ def create_app(
         CORSMiddleware,
         allow_origins=list(ALLOWED_CORS_ORIGINS),
         allow_credentials=False,
-        allow_methods=["GET"],
-        allow_headers=["Authorization"],
+        allow_methods=["GET", "POST"] if ssh_setup_root is not None else ["GET"],
+        allow_headers=["Authorization", "Content-Type"] if ssh_setup_root is not None else ["Authorization"],
     )
 
     @application.get("/health")
@@ -127,6 +130,9 @@ def create_app(
         )
 
     install_routes(application)
+    if ssh_setup_root is not None:
+        from app.api.ssh_setup import install_ssh_routes
+        install_ssh_routes(application, ssh_setup_root)
     return application
 
 

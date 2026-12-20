@@ -51,3 +51,7 @@ API contract: GET /health, /api/threads/{thread_id}/state, /api/skills, /api/fil
 ## Integration order
 
 Foundation contracts/security first; then core graph, reader/coder, UI and shell integration; skill registry isolation before optional media. Development agents may work in parallel on non-overlapping paths after agreed contracts are available. The runtime agent graph is separate from the development agent organization in [AGENTS.md](../AGENTS.md).
+
+## Owner-requested desktop SSH onboarding
+
+Phase 6 adds native first-launch setup independent of the agent graph. The prepared desktop sidecar alone enables authenticated SSH setup REST routes. Dedicated per-user app data outside workspace contains separate public-key identities, verified host profile and completion marker; existing global SSH configuration remains untouched. Inbound SSH remains an OS-admin decision. See [SSH.md](SSH.md).

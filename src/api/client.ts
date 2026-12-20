@@ -1,5 +1,6 @@
 import { connection, isThreadId, parseEvent, parseSkills, parseSnapshot, safePath, pending, type PendingAction, type Skill, type Snapshot, type ServerEvent } from './protocol.ts'
 import type { LiveThread } from '../stores/liveModel.ts'
+import { cleanSSHAction, isSSHResultAction, parseSSHResult, parseSSHStatus, type SSHAction, type SSHStatus, type SSHResult } from './ssh.ts'
 
 export type LinkStatus = 'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'error'
 type Config = ReturnType<typeof connection>
@@ -223,6 +224,33 @@ export class LocalClient {
     if (!this.send({action:'cancel',thread_id:id})) return false
     this.requestedCancel.add(id); this.offered.delete(id); this.consumed.add(id)
     return true
+  }
+  // Dedicated authenticated, bounded native setup API. Never attach credentials
+  // to a URL or automatically replay a mutation on reconnect.
+  private async sshRequest(action?: SSHAction, signal?: AbortSignal): Promise<unknown> {
+    const c = this.config
+    if (!c || !this.ready || signal?.aborted) throw Error('SSH setup unavailable')
+    const gen = this.generation
+    const payload = action ? cleanSSHAction(action) : undefined
+    const timeout = AbortSignal.timeout(payload ? 65000 : 10000)
+    const r = await this.fetcher(c.base_url + (payload ? '/api/ssh/action' : '/api/ssh/status'), {
+      method: payload ? 'POST' : 'GET',
+      headers: {Authorization: `Bearer ${c.session_token}`, ...(payload ? {'Content-Type':'application/json'} : {})},
+      body: payload ? JSON.stringify(payload) : undefined,
+      cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
+      signal: signal ? AbortSignal.any([signal,timeout]) : timeout,
+    })
+    if (!r.ok || gen !== this.generation || !this.ready || signal?.aborted) throw Error('SSH setup unavailable')
+    const text = await r.text()
+    if (text.length > 32768 || gen !== this.generation || !this.ready || signal?.aborted) throw Error('SSH setup unavailable')
+    return JSON.parse(text) as unknown
+  }
+  async sshStatus(signal?: AbortSignal): Promise<SSHStatus> {
+    return parseSSHStatus(await this.sshRequest(undefined,signal))
+  }
+  async sshAction(action: SSHAction, signal?: AbortSignal): Promise<SSHStatus | SSHResult> {
+    const raw = await this.sshRequest(action,signal)
+    return isSSHResultAction(action) ? parseSSHResult(raw) : parseSSHStatus(raw)
   }
   async file(path: string, limit: number, signal?: AbortSignal): Promise<Blob> {
     const c = this.config

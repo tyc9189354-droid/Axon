@@ -5,6 +5,7 @@ Not a product release log until the application is runnable and verified.
 ## Unreleased — 2026-12-20
 
 ### Added
+- Owner-requested native first-launch SSH onboarding: isolated remote identity, optional separate GitHub identity, pinned host profile and explicit SSH probes, OS-managed inbound setup and local banner status; no unattended service/firewall modification.
 - Phase 5 explicit opt-in media: fixed-origin approval-gated cloud video adapter, deterministic local keyframes, local speech, Ken Burns MP4, UTF-8 SRT, bounded output and semaphore.
 - Lazy gallery with local signature-checked Blob previews, media playback/download, /media activation and paid HITL display.
 - Optional Linux media tests verify actual local render, mock paid boundary and real Chromium; no external provider calls.
