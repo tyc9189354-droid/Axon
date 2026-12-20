@@ -1,6 +1,6 @@
 # Target architecture
 
-Status: planned, not implemented. [spec.md](spec.md) v1.6 takes precedence. See [decisions](DECISIONS.md) for rationale.
+Status: target architecture with Phase 1 foundations. FastAPI health/lifespan and typed protocol, path/token validation and CORS, React mock studio and a minimal Tauri host are present. The graph, providers, live transports, checkpointing, tools, skills and sidecar lifecycle remain planned. [spec.md](spec.md) v1.6 takes precedence. See [decisions](DECISIONS.md) for rationale.
 
 ## Runtime boundaries
 

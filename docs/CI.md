@@ -2,17 +2,21 @@
 
 ## Current gate
 
-The repository initially contains specifications, not runnable backend/frontend/desktop code. [governance.yml](../.github/workflows/governance.yml) runs the standard-library-only [governance checker](../scripts/check_governance.py) on push to main and pull requests (manual dispatch also available). No secrets, cloud models or third-party Python dependencies are required.
+The repository now has Phase 1 foundations. [governance.yml](../.github/workflows/governance.yml) runs the standard-library-only [governance checker](../scripts/check_governance.py) on push to main and pull requests (manual dispatch also available). No secrets, cloud models or third-party Python dependencies are required.
 
 Local command: `python3 scripts/check_governance.py` from repository root. It checks required files, basic relative links in governance Markdown, task row structure, known dependency IDs, dependency cycles and readiness consistency. It is not a Markdown parser, security scanner or application test. The specification is not rewritten by the checker.
 
-## Staged gates (planned; activate with corresponding implementation)
+[phase1.yml](../.github/workflows/phase1.yml) adds locked uv offline backend/security tests on Linux and Windows, locked npm test/typecheck/build on Linux, and frontend build + desktop static checks + cargo check on Windows/macOS. It also runs on the Phase 1 validation branch before integration. Native compilation is distinct from desktop runtime or packaging certification. Cargo.lock is pending generation on a Rust-capable host.
+
+Local commands are documented in [README.md](../README.md) and [DESKTOP.md](DESKTOP.md). No providers or paid models are called.
+
+## Staged gates (extend as corresponding implementation lands)
 
 | Trigger milestone | Checks | Proposed runners |
 | --- | --- | --- |
-| AX-010 / AX-011 | uv sync from committed lock, lint/type checks, pytest with MockLLM; path traversal and auth | Linux, Windows |
-| AX-012 | install from committed package lock, lint, typecheck, unit tests, frontend build | Linux |
-| AX-013 / AX-041 | Rust fmt/clippy/tests, Tauri build prerequisites and process cleanup smoke | Windows, macOS |
+| AX-010 / AX-011 | Implemented offline unittest with uv lock; later add lint/type checks, MockLLM and protected transport | Linux, Windows |
+| AX-012 | Implemented npm ci, typecheck, model tests, frontend build; later add UI regression | Linux |
+| AX-013 / AX-041 | Static config + compile-check in Phase 1; later Rust lint, native launch and process cleanup smoke | Windows, macOS |
 | AX-021 / AX-032 | offline checkpoint, API/WS event schema, retry/circuit breaker, HITL/resume/cancel integration | Linux, Windows |
 | AX-042 | mocked full workflow and cross-platform regression | Windows, macOS |
 | AX-050 | optional media tests in separate opt-in job with mocks; no paid calls by default | Linux |

@@ -1,0 +1,29 @@
+{
+  "client_messages": [
+    {
+      "action": "run",
+      "thread_id": "550e8400-e29b-41d4-a716-446655440000",
+      "prompt": "Summarize the attached document",
+      "mode": "hybrid",
+      "active_skills": [],
+      "attachments": ["documents/a.pdf"]
+    },
+    {
+      "action": "hitl_response",
+      "thread_id": "550e8400-e29b-41d4-a716-446655440000",
+      "decision": "approve",
+      "feedback": "Proceed"
+    },
+    {
+      "action": "cancel",
+      "thread_id": "550e8400-e29b-41d4-a716-446655440000"
+    }
+  ],
+  "server_event": {
+    "thread_id": "550e8400-e29b-41d4-a716-446655440000",
+    "seq_id": 1,
+    "event_type": "node_start",
+    "timestamp": "2026-12-20T10:15:00Z",
+    "payload": {"node": "supervisor"}
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "identifier": "main",
+  "description": "The Phase 1 main window has no native IPC permissions.",
+  "local": true,
+  "windows": ["main"],
+  "permissions": []
+}

@@ -1,0 +1,16 @@
+[package]
+name = "axon"
+version = "0.1.0"
+description = "Axon local-first AI studio desktop shell"
+edition = "2021"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+
+# The Tauri CLI uses embedded frontend assets for production builds.
+[features]
+custom-protocol = ["tauri/custom-protocol"]

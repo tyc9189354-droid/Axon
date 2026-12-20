@@ -1,16 +1,16 @@
 # Axon task board
 
-Baseline: specification v1.6. Planned implementation only; no runtime code exists.
+Baseline: specification v1.6. Phase 1 foundations are implemented in the integration candidate; live runtime remains planned.
 
 Statuses: READY (dependencies done, unclaimed), TODO (not ready), ACTIVE (claimed), REVIEW (candidate available), BLOCKED (reason documented), DONE (verified integrated). A role is not a live session assignment. Lead owns the canonical board and updates status/dependencies after every integration. On claim add session, branch, baseline SHA and exact paths in the handoff log.
 
 | ID | Phase | Status | Owner role | Depends on | Deliverable and acceptance |
 | --- | --- | --- | --- | --- | --- | --- |
 | AX-001 | 0 | DONE | Lead | - | Governance baseline: documents and local validation script |
-| AX-010 | 1 | READY | Backend | AX-001 | Python 3.12 / uv manifest, FastAPI lifespan, typed AgentState and JSON protocol fixtures; offline smoke tests |
-| AX-011 | 1 | READY | Security/QA | AX-001 | Path resolution, token/CORS requirements, sandbox threat model and tests for traversal/symlink escapes |
-| AX-012 | 1 | READY | Frontend | AX-001 | React + TypeScript skeleton and mock UI; no live backend requirement |
-| AX-013 | 1 | READY | Desktop | AX-001 | Tauri skeleton and documented OS prerequisites; build smoke test |
+| AX-010 | 1 | REVIEW | Backend | AX-001 | Python 3.12 / uv manifest, FastAPI lifespan, typed AgentState and JSON protocol fixtures; offline smoke tests |
+| AX-011 | 1 | REVIEW | Security/QA | AX-001 | Path resolution, token/CORS requirements, sandbox threat model and tests for traversal/symlink escapes |
+| AX-012 | 1 | REVIEW | Frontend | AX-001 | React + TypeScript skeleton and mock UI; no live backend requirement |
+| AX-013 | 1 | REVIEW | Desktop | AX-001 | Tauri skeleton and documented OS prerequisites; build smoke test |
 | AX-020 | 2 | TODO | Backend | AX-010 | ModelRouter, MockLLM, circuit breaker, capability profiles; mocked timeout/429/fallback tests |
 | AX-021 | 2 | TODO | Backend | AX-010, AX-011, AX-020 | Graph, supervisor, SQLite checkpoints, retry limits and HITL integration; resume/loop tests |
 | AX-022 | 2 | TODO | Skills | AX-010 | Lightweight registry metadata and explicit dispatch contract; prove inactive modules/prompts not loaded |
@@ -32,8 +32,13 @@ Statuses: READY (dependencies done, unclaimed), TODO (not ready), ACTIVE (claime
 - Risks, blockers and pending approvals:
 - Contract changes / ADR / follow-up:
 
-Current entries: no development sessions have claimed runtime tasks.
+Phase 1 handoffs (remote base dddbae21c7c6b3b0e0dd1f0dfd2ddce924e8aaf7):
+- AX-010 / backend: agent/backend, local 6d72169; backend manifest, state, protocol, health and tests; locked dependency sync and offline tests passed.
+- AX-011 / security: agent/security, local 4553073; security helpers, tests, threat model; 19 local tests passed.
+- AX-012 / frontend: agent/frontend, local faa7b0d; isolated React mock UI, package lock and store tests; npm tests/typecheck/build passed.
+- AX-013 / desktop: agent/desktop, local 332f14c; Tauri shell, assets, static checks and desktop guide; five static checks passed; local cargo unavailable.
+- Lead: integrated branch, strict CORS wiring, 32 integrated backend/security tests passed, CI and documentation. Remote native CI pending.
 
 ## Next batch
 
-AX-010, AX-011, AX-012, AX-013 can be assigned concurrently only after lead allocates disjoint paths (including manifests and shared fixtures). Finish shared contract review before integrating graph or live UI.
+Phase 2 tasks become ready after Phase 1 verification. Finish shared contract review before integrating graph or live UI.
