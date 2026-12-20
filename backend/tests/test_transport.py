@@ -8,10 +8,11 @@ import time
 from uuid import uuid4
 
 import pytest
+import anyio
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from app.api.transport import QueryRedactor, safe_file
+from app.api.transport import QueryRedactor, safe_file, Transport, Peer
 from app.config import MockLLM, ModelRouter, ProviderUnavailable
 from app.main import create_app
 from app.protocol import ServerEvent
@@ -276,3 +277,46 @@ def test_new_pending_action_requires_new_socket_even_on_same_thread(tmp_path):
             socket.send_json({"action": "hitl_response", "thread_id": thread, "decision": "approve"})
             receive_to(socket, "done", thread)
         assert len(escalation.calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_socket_scope_cancel_during_disconnect_joins_peer_tasks(monkeypatch, tmp_path):
+    """Reproduce ASGI cancellation during disconnect; no leaked socket task.
+
+    Starlette's TestClient sends a disconnect and then cancels the surrounding
+    AnyIO scope. The two can be scheduled in either order on any OS.
+    """
+    import aiosqlite
+
+    writer_started = asyncio.Event()
+    writer_finished = asyncio.Event()
+    receive_started = asyncio.Event()
+
+    async def observed_writer(peer):
+        writer_started.set()
+        try:
+            await asyncio.sleep(60)
+        finally:
+            writer_finished.set()
+
+    monkeypatch.setattr(Peer, "writer", observed_writer)
+
+    class FakeSocket:
+        async def accept(self):
+            pass
+
+        async def receive(self):
+            receive_started.set()
+            await writer_started.wait()
+            # Deliver disconnect, then cancel the enclosing scope on the
+            # next loop turn while socket reader/writer are being joined.
+            asyncio.get_running_loop().call_soon(request_scope.cancel)
+            return {"type": "websocket.disconnect", "code": 1000}
+
+    async with aiosqlite.connect(tmp_path / "seq.sqlite") as connection:
+        hub = Transport(None, connection, tmp_path, tmp_path / "seq.sqlite")
+        with anyio.CancelScope() as request_scope:
+            await hub.socket(FakeSocket())
+        assert receive_started.is_set()
+        assert writer_finished.is_set()
+        assert not hub.peers

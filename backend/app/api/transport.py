@@ -16,9 +16,11 @@ import stat
 from uuid import UUID
 
 import aiosqlite
+import anyio
 from fastapi import FastAPI, HTTPException, Request, WebSocket
 from pydantic import ValidationError
 from starlette.responses import FileResponse, JSONResponse
+from starlette.websockets import WebSocketDisconnect
 
 from app.protocol import CLIENT_MESSAGE_ADAPTER, CancelRequest, HitlResponse, RunRequest, ServerEvent
 from app.security import is_allowed_origin, resolve_workspace_path, verify_bearer_token, verify_session_token
@@ -239,7 +241,11 @@ class Transport:
         try:
             await asyncio.shield(task)
         except asyncio.CancelledError:
-            await task
+            # ASGI servers (and Starlette TestClient) can cancel an entire
+            # AnyIO scope, not just deliver one asyncio cancellation. Finish
+            # the durable transaction under a shield before unwinding.
+            with anyio.CancelScope(shield=True):
+                await task
             raise
 
     async def error(self, thread: str, message: str, peer: Peer | None = None):
@@ -374,13 +380,15 @@ class Transport:
                     thread, identity[0], approve=(message.decision == "approve"), event_callback=callback)):
                 await self.error(thread, "Another run is active.", peer)
         elif isinstance(message, CancelRequest):
-            await self.cancel(thread, peer)
+            # A client disconnect after sending an explicit cancel must not
+            # interrupt the checkpoint cancellation halfway through.
+            with anyio.CancelScope(shield=True):
+                await self.cancel(thread, peer)
 
     async def socket(self, socket: WebSocket):
         await socket.accept()
         peer = Peer(socket)
         self.peers.add(peer)
-        writer = asyncio.create_task(peer.writer())
 
         async def read():
             await self.restored(peer)
@@ -407,14 +415,26 @@ class Transport:
                     return
                 await self.dispatch(peer, message)
 
-        reader = asyncio.create_task(read())
         try:
-            await asyncio.wait([reader, writer], return_when=asyncio.FIRST_COMPLETED)
+            # ASGI request lifetime uses AnyIO cancellation scopes. A raw
+            # asyncio.wait/finally-gather can be re-cancelled at a checkpoint
+            # during shutdown and leak an unrelated CancelledError or peer
+            # task. Structured sibling cancellation joins both tasks even
+            # when the request scope itself is cancelled (e.g. disconnect).
+            async with anyio.create_task_group() as pair:
+                async def until_disconnect(operation):
+                    try:
+                        await operation()
+                    except (WebSocketDisconnect, OSError, anyio.BrokenResourceError, anyio.ClosedResourceError):
+                        # Socket closed by peer or ASGI receive/send stream.
+                        pass
+                    finally:
+                        pair.cancel_scope.cancel()
+
+                pair.start_soon(until_disconnect, read)
+                pair.start_soon(until_disconnect, peer.writer)
         finally:
             self.peers.discard(peer)
-            for task in (reader, writer):
-                task.cancel()
-            await asyncio.gather(reader, writer, return_exceptions=True)
             # An ordinary disconnect leaves in-progress work and checkpoints
             # intact, enabling state restoration. Explicit cancel stops work.
 
