@@ -28,13 +28,13 @@ def main():
     if sys.platform not in ("win32", "darwin"):
         raise SystemExit("Installer runtime is built separately on Windows and macOS.")
     with tempfile.TemporaryDirectory(prefix="axon-runtime-") as temp:
-        temp = Path(temp)
+        temp = Path(temp).resolve()
         env = os.environ | {"UV_PYTHON_INSTALL_DIR": str(temp / "python")}
         run([uv, "python", "install", "3.12", "--no-bin", "--no-registry"], env=env)
         executable = Path(run([uv, "python", "find", "--managed-python", "--no-project",
-                               "3.12"], env=env, capture=True).stdout.strip())
+                               "3.12"], env=env, capture=True).stdout.strip()).resolve()
         base = Path(run([str(executable), "-I", "-c", "import sys;print(sys.base_prefix)"],
-                        capture=True).stdout.strip())
+                        capture=True).stdout.strip()).resolve()
         if not base.is_relative_to(temp):
             raise RuntimeError("Expected an isolated uv-managed Python build.")
         relative = executable.relative_to(base)
