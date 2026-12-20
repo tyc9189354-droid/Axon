@@ -1,6 +1,6 @@
 # Axon task board
 
-Baseline: specification v1.6. Phase 1 foundations are verified. Phase 2 in-process core is implemented and locally tested; public runtime transport and actual tools remain planned.
+Baseline: specification v1.6. Phase 1 foundations are verified. Phase 2 in-process core is implemented and verified locally and across the validation CI matrix; public runtime transport and actual tools remain planned.
 
 Statuses: READY (dependencies done, unclaimed), TODO (not ready), ACTIVE (claimed), REVIEW (candidate available), BLOCKED (reason documented), DONE (verified integrated). A role is not a live session assignment. Lead owns the canonical board and updates status/dependencies after every integration. On claim add session, branch, baseline SHA and exact paths in the handoff log.
 
@@ -12,11 +12,11 @@ Statuses: READY (dependencies done, unclaimed), TODO (not ready), ACTIVE (claime
 | AX-012 | 1 | DONE | Frontend | AX-001 | React + TypeScript skeleton and mock UI; no live backend requirement |
 | AX-013 | 1 | DONE | Desktop | AX-001 | Tauri skeleton and documented OS prerequisites; build smoke test |
 | AX-020 | 2 | DONE | Backend | AX-010 | ModelRouter, MockLLM, circuit breaker, capability profiles; mocked timeout/429/fallback tests |
-| AX-021 | 2 | REVIEW | Backend | AX-010, AX-011, AX-020 | Graph, supervisor, SQLite checkpoints, retry limits and HITL integration; resume/loop tests |
+| AX-021 | 2 | DONE | Backend | AX-010, AX-011, AX-020, AX-022 | Graph, supervisor, SQLite checkpoints, retry limits and HITL integration; resume/loop tests |
 | AX-022 | 2 | DONE | Skills | AX-010 | Lightweight registry metadata and explicit dispatch contract; prove inactive modules/prompts not loaded |
-| AX-030 | 3 | TODO | Reader/Coder | AX-021 | Reader PDF/web pipeline, lazy fastembed and LanceDB lock; artifact and offline retrieval tests |
-| AX-031 | 3 | TODO | Reader/Coder | AX-021 | Coder tools, venv, UTF-8, 60s timeout, approval/audit and descendant termination tests |
-| AX-032 | 3 | TODO | Backend | AX-021, AX-022 | REST/WS events, authenticated range streaming, cancel and reconnect protocol tests |
+| AX-030 | 3 | READY | Reader/Coder | AX-021 | Reader PDF/web pipeline, lazy fastembed and LanceDB lock; artifact and offline retrieval tests |
+| AX-031 | 3 | READY | Reader/Coder | AX-021 | Coder tools, venv, UTF-8, 60s timeout, approval/audit and descendant termination tests |
+| AX-032 | 3 | READY | Backend | AX-021, AX-022 | REST/WS events, authenticated range streaming, cancel and reconnect protocol tests |
 | AX-040 | 4 | TODO | Frontend | AX-012, AX-032 | Store per thread, live chat, HITL, artifacts, editor/diff, graph; mocked and integrated UI tests |
 | AX-041 | 4 | TODO | Desktop | AX-013, AX-032 | Sidecar port/token, launch/stop/close and process-tree checks on Windows/macOS |
 | AX-042 | 4 | TODO | Security/QA | AX-030, AX-031, AX-040, AX-041 | Offline end-to-end checks for modes, isolation, HITL, reconnect, cancel and skill inactivity |
@@ -43,8 +43,8 @@ Phase 2 handoffs (remote base 8c608c94afa0f25c1173d36bbc0f88b31c021ab9):
 - AX-020 / router: agent/ax020, local 3a7592a; config, models source, dependency lock, model tests; 22 new offline tests passed.
 - AX-022 / skills: agent/ax022, local b6f1b7f; manifest, registry and isolation tests; 16 new tests passed.
 - AX-021 / graph: agent/ax021, local 97b2ab7 (started after AX-020/022 were integrated); graph, worker planning, SQLite audit/checkpoint, lifespan and tests. Full 86 backend tests and 158 subtests passed. Trusted single-process core only, no live transport/tool execution.
-- Lead: 86 backend tests, 4 frontend tests and 5 desktop static tests passed; npm production build and governance passed; remote cross-platform checks pending. No paid calls; original spec hash preserved.
+- Lead: 86 backend tests, 4 frontend tests and 5 desktop static tests passed; npm production build and governance passed; candidate 0ee747f1ddcd3becf75a8e64b1ca3e715400729e passed all five regression jobs and governance: [Phase 2 regression CI](https://github.com/tyc9189354-droid/Axon/actions/runs/50570702037) and [governance CI](https://github.com/tyc9189354-droid/Axon/actions/runs/50570702014). Linux and Windows each passed 86 backend tests and 158 subtests; frontend tests/build and both desktop static/compile checks passed. No paid calls; original spec hash preserved.
 
 ## Next batch
 
-AX-030, AX-031 and AX-032 become ready when Phase 2 validation is complete. Actual protected runtime transport must review ADR-008/009 and approval binding, while tools must not bypass sandbox/HITL gates.
+AX-030, AX-031 and AX-032 are READY following Phase 2 validation. Actual protected runtime transport must review ADR-008/009 and approval binding, while tools must not bypass sandbox/HITL gates.

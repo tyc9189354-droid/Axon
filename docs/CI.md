@@ -8,13 +8,15 @@ Local command: `python3 scripts/check_governance.py` from repository root. It ch
 
 [phase1.yml](../.github/workflows/phase1.yml) runs locked uv pytest across backend/security and Phase 2 graph, model and skill tests on Linux and Windows, locked npm test/typecheck/build on Linux, and frontend build + desktop static checks + cargo check on Windows/macOS. It also runs on Phase 1 and Phase 2 validation branches before integration. Native compilation is distinct from desktop runtime or packaging certification. Cargo.lock is pending generation on a Rust-capable development host. Candidate c373984df5d8be2c3e2a548feac7737abccc9784 passed all [Phase 1 jobs](https://github.com/tyc9189354-droid/Axon/actions/runs/50569682981) and [governance](https://github.com/tyc9189354-droid/Axon/actions/runs/50569682939).
 
+Candidate 0ee747f1ddcd3becf75a8e64b1ca3e715400729e passed all five [Phase 2 regression jobs](https://github.com/tyc9189354-droid/Axon/actions/runs/50570702037) and [governance CI](https://github.com/tyc9189354-droid/Axon/actions/runs/50570702014). Both backend platforms passed 86 tests and 158 subtests; frontend tests/build and Windows/macOS desktop static tests and cargo checks passed.
+
 Local commands are documented in [README.md](../README.md) and [DESKTOP.md](DESKTOP.md). No providers or paid models are called.
 
 ## Staged gates (extend as corresponding implementation lands)
 
 | Trigger milestone | Checks | Proposed runners |
 | --- | --- | --- |
-| AX-010 / AX-011 | Implemented offline unittest with uv lock; later add lint/type checks, MockLLM and protected transport | Linux, Windows |
+| AX-010 / AX-011 | Implemented offline pytest with uv lock; later add lint/type checks, MockLLM and protected transport | Linux, Windows |
 | AX-012 | Implemented npm ci, typecheck, model tests, frontend build; later add UI regression | Linux |
 | AX-013 / AX-041 | Static config + compile-check in Phase 1; later Rust lint, native launch and process cleanup smoke | Windows, macOS |
 | AX-021 / AX-032 | Offline checkpoint, retry/circuit breaker, skill isolation and HITL/resume; live API/WS transport remains future work | Linux, Windows |
