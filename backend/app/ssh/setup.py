@@ -12,15 +12,19 @@ import binascii
 import hashlib
 import ipaddress
 import json
+import logging
 import os
 from pathlib import Path
 import re
 import stat
 import struct
+import subprocess
 import sys
 from uuid import uuid4
 
-from app.tools.code_tools import _run_trusted_python
+from app.tools.code_tools import _drain, _ProcessResult
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ed25519
 
 GITHUB_HOST = "github.com"
 GITHUB_HOST_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
@@ -33,11 +37,8 @@ _REPARSE = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
 _USER_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}\Z")
 _HOST_LABEL_RE = re.compile(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\Z")
 _KEY_RE = re.compile(r"ssh-ed25519 ([A-Za-z0-9+/]+={0,2})(?: [^\r\n\x00-\x1f\x7f]{1,200})?\Z")
-_FIXED_EXEC = """
-import subprocess,sys
-result=subprocess.run(sys.argv[1:],stdin=subprocess.DEVNULL,shell=False)
-raise SystemExit(result.returncode)
-"""
+_logger = logging.getLogger(__name__)
+_NATIVE_OUTPUT_LIMIT = 64 * 1024
 
 
 class SSHSetupError(ValueError):
@@ -220,13 +221,57 @@ class SSHSetup:
         executable = _trusted_executable(name)
         if executable is None:
             raise SSHSetupError("System OpenSSH or required OS security utility is unavailable.")
+        # Native system binaries require normal OS identity/profile information,
+        # especially on Windows. Never expose API credentials, agent sockets,
+        # proxies, PS profile/module paths, or application PATH entries.
+        environment = {}
+        if os.name == "nt":
+            keys = ("SystemRoot", "WINDIR", "TEMP", "TMP", "USERPROFILE", "USERNAME",
+                    "USERDOMAIN", "HOMEDRIVE", "HOMEPATH", "ProgramData",
+                    "LOCALAPPDATA", "APPDATA", "COMPUTERNAME")
+            environment.update({key: os.environ[key] for key in keys if key in os.environ})
+            system32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
+            powershell = system32 / "WindowsPowerShell" / "v1.0"
+            environment["PATH"] = os.pathsep.join(map(str, (system32, system32 / "OpenSSH", powershell)))
+            environment["PSModulePath"] = str(powershell / "Modules")
+        else:
+            environment.update({"PATH": "/usr/bin:/bin", "LC_ALL": "C"})
+            if "HOME" in os.environ:
+                environment["HOME"] = os.environ["HOME"]
         try:
-            return await _run_trusted_python(Path(sys.executable).resolve(strict=True), _FIXED_EXEC,
-                                              [str(executable), *args], cwd=self.root, timeout=timeout)
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            raise SSHSetupError("SSH onboarding operation could not be completed.") from None
+            # These fixed utilities never execute local user commands: SSH uses
+            # isolated configs, no proxy/agents/forwarding, and no shell;
+            # PowerShell receives only a fixed noninteractive ACL script.
+            process = subprocess.Popen(
+                [str(executable), *args], cwd=self.root, env=environment, shell=False,
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                **({"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt"
+                   else {"start_new_session": True}),
+            )
+        except OSError as error:
+            _logger.warning("SSH native utility launch failed (%s; errno=%s).", name, error.errno)
+            raise SSHSetupError(f"SSH onboarding could not start the system {name} utility.") from None
+        tasks = [asyncio.create_task(asyncio.to_thread(_drain, process.stdout, _NATIVE_OUTPUT_LIMIT)),
+                 asyncio.create_task(asyncio.to_thread(_drain, process.stderr, _NATIVE_OUTPUT_LIMIT)),
+                 asyncio.create_task(asyncio.to_thread(process.wait))]
+        joined = asyncio.gather(*tasks)
+        try:
+            stdout, stderr, returncode = await asyncio.wait_for(asyncio.shield(joined), timeout)
+            return _ProcessResult(returncode, stdout.decode("utf-8", errors="replace"),
+                                  stderr.decode("utf-8", errors="replace"))
+        except asyncio.TimeoutError:
+            _logger.warning("SSH native utility timed out (%s).", name)
+            raise SSHSetupError(f"SSH onboarding system {name} operation timed out.") from None
+        except (OSError, RuntimeError) as error:
+            _logger.warning("SSH native utility operation failed (%s; %s).", name, type(error).__name__)
+            raise SSHSetupError(f"SSH onboarding system {name} operation failed.") from None
+        finally:
+            if process.poll() is None:
+                try:
+                    process.kill()
+                except OSError:
+                    pass
+            await asyncio.gather(*tasks, return_exceptions=True)
 
     async def _windows_acl(self, paths: list[Path], *, initialize_directory: bool = False, initialize_files: bool = False) -> None:
         if os.name != "nt" or not paths:
@@ -267,9 +312,11 @@ foreach($b in @({encoded_paths})) {{
 }
 """
         result = await self._command("powershell", ["-NoProfile", "-NonInteractive", "-EncodedCommand",
-                                      base64.b64encode(script.encode("utf-16-le")).decode("ascii")])
+                                      base64.b64encode(script.encode("utf-16-le")).decode("ascii")], timeout=45)
         if result.returncode:
-            raise SSHSetupError("SSH onboarding requires a private current-user Windows ACL.")
+            # Do not print raw PowerShell output, which may contain local paths.
+            _logger.warning("SSH Windows ACL verification failed (exit=%s).", result.returncode)
+            raise SSHSetupError(f"SSH onboarding requires a private current-user Windows ACL (exit {result.returncode}).")
 
     async def _root(self, *, create: bool = False) -> bool:
         # Reject redirected final storage and parents. On macOS the conventional
@@ -327,11 +374,24 @@ foreach($b in @({encoded_paths})) {{
         await self._windows_acl([directory], initialize_directory=True)
         if _safe_stat(private) is not None or _safe_stat(public) is not None:
             raise SSHSetupError("An existing SSH key was preserved.")
-        result = await self._command("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-C",
-                                                   "Axon-" + name, "-f", str(private)])
-        if not result.returncode and _safe_stat(private) is not None and _safe_stat(public) is not None:
-            await self._windows_acl([private, public], initialize_files=True)
-        if result.returncode or await self._identity(name) is None:
+        # cryptography creates the same standard OpenSSH key format on every OS,
+        # without Win32 ssh-keygen's console/passphrase argument quirks. Its
+        # private serialization is never written to stdout or passed to a process.
+        try:
+            generated = ed25519.Ed25519PrivateKey.generate()
+            private_text = generated.private_bytes(
+                serialization.Encoding.PEM, serialization.PrivateFormat.OpenSSH,
+                serialization.NoEncryption(),
+            ).decode("ascii")
+            public_text = generated.public_key().public_bytes(
+                serialization.Encoding.OpenSSH, serialization.PublicFormat.OpenSSH,
+            ).decode("ascii") + " Axon-" + name + "\n"
+            _write_new(private, private_text)
+            _write_new(public, public_text)
+        except (ValueError, TypeError, OSError):
+            raise SSHSetupError("SSH key creation failed; existing files were preserved.") from None
+        await self._windows_acl([private, public], initialize_files=True)
+        if await self._identity(name) is None:
             raise SSHSetupError("SSH key creation failed; existing files were preserved.")
 
     async def _load_profile(self) -> dict | None:

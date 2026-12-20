@@ -232,7 +232,7 @@ export class LocalClient {
     if (!c || !this.ready || signal?.aborted) throw Error('SSH setup unavailable')
     const gen = this.generation
     const payload = action ? cleanSSHAction(action) : undefined
-    const timeout = AbortSignal.timeout(payload ? 65000 : 10000)
+    const timeout = AbortSignal.timeout(payload ? 120000 : 45000)
     const r = await this.fetcher(c.base_url + (payload ? '/api/ssh/action' : '/api/ssh/status'), {
       method: payload ? 'POST' : 'GET',
       headers: {Authorization: `Bearer ${c.session_token}`, ...(payload ? {'Content-Type':'application/json'} : {})},

@@ -27,7 +27,7 @@ def setup(tmp_path, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_real_keygen_separate_opt_in_and_idempotent_restart(setup):
+async def test_openssh_keys_separate_opt_in_and_idempotent_restart(setup):
     assert setup.client_available, "Native OS OpenSSH Client is needed for this SSH verification gate"
     before = await setup.status()
     assert before["initialized"] is False and before["github_public_key"] is None
@@ -38,6 +38,13 @@ async def test_real_keygen_separate_opt_in_and_idempotent_restart(setup):
     remote = setup.root / "remote" / "id_ed25519"
     before_bytes = remote.read_bytes()
     assert b"PRIVATE KEY" in before_bytes
+    # Native OpenSSH must accept the generated key in its standard format.
+    fingerprint = await setup._command("ssh-keygen", ["-lf", str(remote) + ".pub"])
+    assert fingerprint.returncode == 0
+    assert _public_key(initial["remote_public_key"])[1] in fingerprint.stdout
+    derived = await setup._command("ssh-keygen", ["-y", "-f", str(remote)])
+    assert derived.returncode == 0
+    assert _public_key(derived.stdout)[0] == initial["remote_public_key"]
     assert "PRIVATE KEY" not in str(initial)
     assert not (setup.root / "github").exists()
     if os.name != "nt":

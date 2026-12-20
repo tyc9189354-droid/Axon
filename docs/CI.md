@@ -18,7 +18,7 @@ Phase 5 candidate 8b4b9b2b201535672b9559f352b783c6a5f79f2f passed all [eight reg
 
 Local commands are documented in [README.md](../README.md) and [DESKTOP.md](DESKTOP.md). No providers or paid models are called.
 
-SSH onboarding adds a separate runtime/API test step on the three backend platform jobs and a packaged-browser native-IPC-stub test on Linux; real local OpenSSH keygen and opt-in persistence, no live GitHub or server configuration changes.
+SSH onboarding adds a separate runtime/API test step on the three backend platform jobs and a packaged-browser native-IPC-stub test on Linux; real local Ed25519 generation, native OpenSSH config/key validation and opt-in persistence, no live GitHub or server configuration changes.
 
 ## Staged gates (extend as corresponding implementation lands)
 
