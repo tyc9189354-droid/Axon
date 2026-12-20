@@ -1,0 +1,85 @@
+import {useState, useRef, useEffect} from 'react'
+import {client, useStudio} from '../../stores/studioStore'
+import {asRecord,parseGitHubStatus,parseGitHubPlan,type GitHubAction,type GitHubPlan} from '../../api/github'
+
+export default function GitHubSync({connected}:{connected:boolean}){
+  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false)
+  const [login,setLogin]=useState<string|null>(null),[clientId,setClientId]=useState(import.meta.env.VITE_AXON_GITHUB_CLIENT_ID||'')
+  const [code,setCode]=useState(''),[notice,setNotice]=useState('')
+  const [owner,setOwner]=useState(''),[repo,setRepo]=useState(''),[branch,setBranch]=useState('main')
+  const [paths,setPaths]=useState(''),[message,setMessage]=useState(''),[files,setFiles]=useState<string[]>([])
+  const [workspace,setWorkspace]=useState(''),[plan,setPlan]=useState<GitHubPlan|null>(null)
+  const dialog=useRef<HTMLDialogElement>(null)
+  const active=useStudio(s=>Object.values(s.threads).some(t=>['running','awaiting_approval'].includes(t.status)))
+  useEffect(()=>{if(open&&!dialog.current?.open)dialog.current?.showModal();else if(!open&&dialog.current?.open)dialog.current.close()},[open])
+  useEffect(()=>{if(!connected){setOpen(false);setPlan(null);setCode('');setLogin(null);setFiles([])}},[connected])
+  async function run(action:GitHubAction, success:(r:unknown)=>void){
+    if(busy||!connected)return
+    setBusy(true);setNotice('')
+    try{success(await client.githubAction(action))}
+    catch(e){setNotice(e instanceof Error?e.message:'GitHub request failed')}
+    finally{setBusy(false)}
+  }
+  function status(value:unknown){const d=parseGitHubStatus(value);setLogin(d.login);if(d.connected)setCode('')}
+  function show(){setOpen(true);void run({action:'status'},status)}
+  function context(){return {owner:owner.trim(),repository:repo.trim(),branch:branch.trim()}}
+  function prepare(direction:'pull'|'push'){
+    if(active)return
+    setPlan(null)
+    void run({action:'prepare',...context(),direction,paths:paths.split('\n').map(s=>s.trim()).filter(Boolean),message:direction==='push'?message.trim():''},r=>setPlan(parseGitHubPlan(r)))
+  }
+  function apply(){
+    if(!plan||active||busy)return
+    const exact=plan
+    setPlan(null)
+    void run({action:'apply',approval:exact.id},r=>{
+      const d=asRecord(r)
+      setNotice(typeof d.commit==='string'?'GitHub commit: '+d.commit:typeof d.workspace==='string'?'Files downloaded to '+d.workspace:'Transfer completed')
+    })
+  }
+  return <>
+    <button className="secondary-button" disabled={!connected} onClick={show}>GitHub</button>
+    <dialog ref={dialog} aria-label="GitHub repository sync" className="ssh-dialog" onCancel={e=>{if(busy)e.preventDefault();else setOpen(false)}}>
+      <div className="ssh-header"><h1>GitHub repository sync</h1><button className="secondary-button" disabled={busy} onClick={()=>setOpen(false)}>Close</button></div>
+      <div className="ssh-body">
+      {!login?<section className="ssh-section">
+        <label>GitHub App public Client ID<input value={clientId} maxLength={128} onChange={e=>setClientId(e.target.value)} placeholder="Client ID (not a secret)" disabled={busy||!!code}/></label>
+        {!code?<button className="primary-button" disabled={busy||!clientId.trim()} onClick={()=>void run({action:'start',client_id:clientId.trim()},r=>{const d=asRecord(r);if(typeof d.user_code!=='string')throw Error('Invalid sign-in response');setCode(d.user_code)})}>Connect GitHub</button>:<>
+          <p>Enter this device code on GitHub, then authorize only your intended repositories.</p><code>{code}</code>
+          <div className="action-buttons"><button className="secondary-button" disabled={busy} onClick={()=>void run({action:'open_device'},()=>setNotice('Enter the code at github.com/login/device.'))}>Open GitHub</button>
+          <button className="primary-button" disabled={busy} onClick={()=>void run({action:'poll'},r=>{const d=asRecord(r);if(d.pending){setNotice('Authorization pending. Try again in a few seconds.');return}status(r)})}>Check authorization</button>
+          <button className="secondary-button" disabled={busy} onClick={()=>void run({action:'disconnect'},r=>{status(r);setCode('')})}>Cancel</button></div>
+        </>}
+        <small>Requires an owner-registered GitHub App with device flow and repository Contents permission. No token is stored in the renderer.</small>
+      </section>:<>
+        <section className="ssh-section"><p>Connected as <strong>{login}</strong></p><button className="secondary-button" disabled={busy} onClick={()=>void run({action:'disconnect'},r=>{status(r);setPlan(null);setFiles([])})}>Disconnect</button></section>
+        <section className="ssh-section">
+          <label>Repository owner<input value={owner} onChange={e=>{setOwner(e.target.value);setFiles([]);setPlan(null);setWorkspace('')}} maxLength={39} disabled={busy}/></label>
+          <label>Repository<input value={repo} onChange={e=>{setRepo(e.target.value);setFiles([]);setPlan(null);setWorkspace('')}} maxLength={100} disabled={busy}/></label>
+          <label>Branch<input value={branch} onChange={e=>{setBranch(e.target.value);setFiles([]);setPlan(null)}} maxLength={128} disabled={busy}/></label>
+          <button className="secondary-button" disabled={busy||!owner.trim()||!repo.trim()||!branch.trim()} onClick={()=>void run({action:'list',...context()},r=>{
+            const d=asRecord(r);if(!Array.isArray(d.files)||!d.files.every(p=>typeof p==='string')||typeof d.workspace!=='string')throw Error('Invalid file listing')
+            setFiles(d.files);setWorkspace(d.workspace);setPlan(null)
+          })}>List repository files</button>
+          {workspace&&<small>Local project: {workspace}</small>}
+          {files.length>0&&<div style={{maxHeight:180,overflow:'auto'}}>{files.map(p=><div key={p}><button disabled={busy} className="secondary-button" onClick={()=>{setPlan(null);setPaths(old=>{const current=old.split('\n').map(s=>s.trim()).filter(Boolean);return current.includes(p)?old:[...current,p].join('\n')})}}>+</button> {p}</div>)}</div>}
+          <label>File paths (one per line, up to 20)<textarea rows={5} value={paths} disabled={busy} onChange={e=>{setPaths(e.target.value);setPlan(null)}}/></label>
+          <label>Commit message (for upload)<input value={message} maxLength={200} disabled={busy} onChange={e=>{setMessage(e.target.value);setPlan(null)}}/></label>
+          {active&&<p role="status">Finish active agent tasks before synchronizing files.</p>}
+          <div className="action-buttons"><button disabled={busy||active||!paths.trim()||!owner.trim()||!repo.trim()} className="secondary-button" onClick={()=>prepare('pull')}>Preview Pull</button>
+            <button disabled={busy||active||!paths.trim()||!owner.trim()||!repo.trim()||!message.trim()} className="primary-button" onClick={()=>prepare('push')}>Preview Upload</button></div>
+        </section>
+        {plan&&<section className="ssh-section" aria-label="Review GitHub transfer">
+          <h2>Confirm {plan.direction==='push'?'commit and upload':'download'}</h2>
+          <p>{plan.repository} · {plan.branch} · {plan.head.slice(0,12)}</p>
+          {plan.message&&<p>{plan.message}</p>}
+          <ul>{plan.files.map(f=><li key={f.path}>{f.path} — {f.change}, {f.bytes} bytes · SHA-256 {f.sha256.slice(0,12)}</li>)}</ul>
+          <p>{plan.direction==='push'?'Only listed files will be committed to the selected branch.':'Files marked overwrite will replace the local copy; no remote or local files are automatically deleted.'}</p>
+          <div className="action-buttons"><button className="primary-button" disabled={busy||active} onClick={apply}>Confirm {plan.direction==='push'?'Commit & Push':'Pull'}</button><button className="secondary-button" disabled={busy} onClick={()=>{setPlan(null);void run({action:'discard'},()=>{})}}>Cancel</button></div>
+        </section>}
+      </>}
+      {notice&&<p role="status">{notice}</p>}
+      </div>
+    </dialog>
+  </>
+}

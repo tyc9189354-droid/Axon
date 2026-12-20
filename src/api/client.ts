@@ -1,4 +1,5 @@
 import { connection, isThreadId, parseEvent, parseSkills, parseSnapshot, safePath, pending, type PendingAction, type Skill, type Snapshot, type ServerEvent } from './protocol.ts'
+import type { GitHubAction } from './github.ts'
 import type { LiveThread } from '../stores/liveModel.ts'
 import { cleanSSHAction, isSSHResultAction, parseSSHResult, parseSSHStatus, type SSHAction, type SSHStatus, type SSHResult } from './ssh.ts'
 
@@ -251,6 +252,24 @@ export class LocalClient {
   async sshAction(action: SSHAction, signal?: AbortSignal): Promise<SSHStatus | SSHResult> {
     const raw = await this.sshRequest(action,signal)
     return isSSHResultAction(action) ? parseSSHResult(raw) : parseSSHStatus(raw)
+  }
+  async githubAction(action: GitHubAction): Promise<unknown> {
+    const c=this.config
+    if(!c||!this.ready)throw Error('GitHub is unavailable while disconnected')
+    const gen=this.generation
+    const r=await this.fetcher(c.base_url+'/api/github/action',{
+      method:'POST',headers:{Authorization:`Bearer ${c.session_token}`,'Content-Type':'application/json'},
+      body:JSON.stringify(action),cache:'no-store',redirect:'error',credentials:'omit',
+      referrerPolicy:'no-referrer',signal:AbortSignal.timeout(95000)
+    })
+    if(gen!==this.generation||!this.ready)throw Error('Connection changed; inspect before retrying')
+    const t=await r.text()
+    if(t.length>600000)throw Error('GitHub response too large')
+    if(!r.ok) {
+      const d=JSON.parse(t) as {detail?:unknown}
+      throw Error(typeof d.detail==='string'?d.detail.slice(0,300):'GitHub request failed')
+    }
+    return JSON.parse(t) as unknown
   }
   async file(path: string, limit: number, signal?: AbortSignal): Promise<Blob> {
     const c = this.config

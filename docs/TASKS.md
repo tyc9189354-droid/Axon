@@ -28,6 +28,7 @@ Statuses: READY (dependencies done, unclaimed), TODO (not ready), ACTIVE (claime
 | AX-070 | 7 | DONE | Desktop/Backend | AX-062 | Native Windows NSIS and macOS DMG with isolated portable runtime and user data |
 | AX-071 | 7 | REVIEW | Security/QA | AX-070 | Verify installers on target devices, signing/notarization and download/release gate |
 | AX-080 | 8 | TODO | Desktop/Security | AX-071 | Signed updater, key provisioning, signed upgrade and tamper rejection tests |
+| AX-090 | 9 | REVIEW | Desktop/Backend/Frontend | AX-062 | Desktop GitHub App device login and bounded user-approved file pull and atomic commit upload |
 
 ## Handoff log template
 
@@ -117,3 +118,5 @@ Phase 6/7 verified: release-validation fd45360b1e719f1cc2500de0de1517c38f489f3a 
 Phase 8 candidate: updater-validation ab19163f89ae140d183a932f1e842cdd04a07a73 passed eight regression jobs and governance ([regression](https://github.com/tyc9189354-droid/Axon/actions/runs/50642634658), [governance](https://github.com/tyc9189354-droid/Axon/actions/runs/50642634717)). Initial pinned plugin API incompatibility corrected and native compile/lifecycle checks passed on both OSes. Local 20 frontend and 15 static tests passed; ephemeral test signing and version metadata passed. The owner has not provisioned production credentials. Unsigned build updater remains disabled; no production signed upgrade or publisher/notarization claim. AX-080 remains open.
 
 AX-080 follow-up: one-time local signing-key generation, independently verified candidate manifest and real ephemeral signature rejection CI. Production key must be generated and provisioned by owner on trusted computer. Signed release candidates remain non-public until owner credentials and installed update acceptance gates complete. GitHub IDE repository operations are separate from updater signing and from the existing optional SSH onboarding; scope pending owner selection.
+
+Phase 9 AX-090 claim: owner requests direct GitHub file upload and pull. Lead/this session owns backend/app/github/, backend/app/api/github_sync.py, desktop route registration, frontend GitHub panel/client, tests, docs and CI. Baseline main 42a1ac67d1db1256ef0db02a652911bf7a0492ee; validation branch github-validation. No changes to spec or model-facing tools. Actual GitHub App registration and live private repository testing remain owner-controlled.

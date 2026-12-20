@@ -5,6 +5,7 @@ Not a product release log until the application is runnable and verified.
 ## Unreleased — 2026-12-20
 
 ### Added
+- Desktop GitHub direct selected-file pull and atomic multi-file commit upload using GitHub App device authorization and exact transfer review; no local Git CLI or token exposure to the renderer. Live GitHub App setup remains owner-controlled.
 - Guarded Tauri signed-updater preparation, explicit user consent, owner-only signing setup helper and candidate workflow; unsigned previews keep updates disabled.
 - Graphical Windows x64 and macOS Apple Silicon installer pipeline; explicit unsigned preview release marker, both verified installed payloads, checksum manifest, and exact-main-SHA CI release gate.
 - Windows native handle-based SSH ACL inspection/initialization, eliminating repetitive PowerShell startup.

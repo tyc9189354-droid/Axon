@@ -2,7 +2,7 @@ name: Axon regression checks
 
 on:
   push:
-    branches: [main, phase1-validation, phase2-validation, phase3-validation, phase4-validation, phase5-validation, ssh-validation, release-validation, updater-validation]
+    branches: [main, phase1-validation, phase2-validation, phase3-validation, phase4-validation, phase5-validation, ssh-validation, release-validation, updater-validation, github-validation]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -35,6 +35,10 @@ jobs:
       - name: Test desktop SSH onboarding and real local key generation
         working-directory: backend
         run: uv run --locked pytest -q ssh_tests
+
+      - name: Test desktop GitHub login and file sync (mocked GitHub)
+        working-directory: backend
+        run: uv run --locked pytest -q github_tests
 
   frontend:
     name: Frontend
@@ -121,7 +125,7 @@ jobs:
           fi
       - name: Test frontend against real offline backend
         working-directory: backend
-        run: uv run --locked pytest -q e2e ssh_e2e
+        run: uv run --locked pytest -q e2e ssh_e2e github_e2e
 
   media:
     name: Optional media (offline generation and browser)

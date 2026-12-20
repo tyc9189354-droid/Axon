@@ -52,6 +52,7 @@ jobs:
       - name: Build signed update candidates
         env:
           AXON_SIGNED_UPDATER: '1'
+          VITE_AXON_GITHUB_CLIENT_ID: ${{ vars.AXON_GITHUB_CLIENT_ID }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm run tauri -- build --config src-tauri/tauri.signed.generated.json --bundles ${{ matrix.bundle }}

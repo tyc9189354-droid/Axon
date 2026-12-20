@@ -133,6 +133,8 @@ def create_app(
     if ssh_setup_root is not None:
         from app.api.ssh_setup import install_ssh_routes
         install_ssh_routes(application, ssh_setup_root)
+        from app.api.github_sync import install_github_routes
+        install_github_routes(application, Path(workspace_root or _DEFAULT_WORKSPACE).resolve())
     return application
 
 
