@@ -1,75 +1,92 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import type { Thread } from '../../stores/threadModel.ts'
+import { safePath, type PendingAction } from '../../api/protocol.ts'
+import type { LinkStatus } from '../../api/client.ts'
+import type { LiveThread } from '../../stores/liveModel.ts'
+import { PendingDiff } from '../editors/ArtifactPreview'
 
 const EXAMPLES = [
-  { name: 'Read a document', prompt: 'Summarize a document into a structured brief.' },
-  { name: 'Work on a project', prompt: 'Plan a small coding task and identify tests.' },
-  { name: 'Explain an architecture', prompt: 'Outline the components of a local-first application.' },
+  { name:'Read a document', prompt:'Summarize the attached document into a structured brief.'},
+  { name:'Work on a project', prompt:'Plan a small coding task and identify tests.'},
+  { name:'Explain an architecture', prompt:'Outline the components of a local-first application.'},
 ]
+type Props = { thread: LiveThread; link: LinkStatus; onSubmit: (input:string,attachments:string[])=>boolean;
+  onDecide:(action:PendingAction,decision:'approve'|'reject')=>boolean; onCancel:()=>boolean }
 
-type Props = { thread: Thread; onSubmit: (input: string) => void }
-
-export function Chat({ thread, onSubmit }: Props) {
-  const [draft, setDraft] = useState('')
-  const endRef = useRef<HTMLDivElement>(null)
-  const hasMessages = thread.messages.length > 0
-  useEffect(() => { endRef.current?.scrollIntoView({ block: 'nearest' }) }, [thread.messages])
-
-  function submit(event: FormEvent) {
+export function Chat({thread,link,onSubmit,onDecide,onCancel}: Props) {
+  const [draft,setDraft]=useState('')
+  const [attachments,setAttachments]=useState('')
+  const [notice,setNotice]=useState('')
+  const [cancelSent,setCancelSent]=useState(false)
+  const endRef=useRef<HTMLDivElement>(null)
+  const busy = ['running','awaiting_approval'].includes(thread.status)
+  const online = link === 'connected'
+  useEffect(()=>{endRef.current?.scrollIntoView({block:'nearest'})},[thread.messages,thread.stream])
+  useEffect(()=>{if(!busy || !online) setCancelSent(false)},[busy,online])
+  function submit(event:FormEvent) {
     event.preventDefault()
+    const paths=attachments.split(/\r?\n/).map(p=>p.trim()).filter(Boolean)
+    if (paths.length>4 || paths.some(p=>!safePath(p,['documents']))) {setNotice('Enter up to four relative documents/ paths, one per line.');return}
     if (!draft.trim()) return
-    onSubmit(draft)
-    setDraft('')
+    if(onSubmit(draft.trim(),paths)) {setDraft('');setAttachments('');setNotice('')}
+    else setNotice('Run not sent. Reconnect or wait for the current action before sending again.')
   }
-
+  function decide(action:PendingAction,decision:'approve'|'reject') {
+    if(onDecide(action,decision)) setNotice('Decision sent. Waiting for the backend.')
+    else setNotice('Approval is no longer valid on this connection. Reconnect to restore the pending action.')
+  }
   return (
     <section className="chat-column" aria-label="Conversation">
       <header className="conversation-header">
         <span className="eyebrow">Workspace / Session</span>
         <h1>{thread.title}</h1>
+        <div className="thread-meta"><code>{thread.thread_id}</code><span>{thread.status.replaceAll('_',' ')}</span></div>
       </header>
       <div className="chat-body">
-        {!hasMessages ? (
+        {thread.messages.length===0 && !thread.stream ? (
           <div className="empty-state">
             <div className="studio-emblem" aria-hidden="true"><i/><i/><i/></div>
             <h2>What are we working on?</h2>
-            <p>Plan, read, and build with specialized agents. Explore the workflow in this offline interface preview.</p>
-            <div className="examples">
-              {EXAMPLES.map(({ name, prompt }) => (
-                <button type="button" key={name} onClick={() => setDraft(prompt)}>
-                  <span>{name}</span><span aria-hidden="true">↗</span>
-                </button>
-              ))}
-            </div>
+            <p>{online?'Plan, read and build with your connected local backend.':'Connect the local backend to start a conversation. No request has been sent.'}</p>
+            <div className="examples">{EXAMPLES.map(({name,prompt})=><button type="button" key={name} onClick={()=>setDraft(prompt)}><span>{name}</span><span aria-hidden="true">↗</span></button>)}</div>
           </div>
         ) : (
           <div className="message-list" aria-live="polite">
-            {thread.messages.map((message) => (
-              <article className={`message message-${message.role}`} key={message.id}>
-                <div className="message-meta">
-                  <span className="avatar" aria-hidden="true">{message.role === 'user' ? 'Y' : 'A'}</span>
-                  <strong>{message.role === 'user' ? 'You' : 'Axon preview'}</strong>
-                  {message.role === 'assistant' && <span className="mini-tag">Mock response</span>}
-                </div>
-                <p>{message.text}</p>
-              </article>
-            ))}
+            {thread.messages.map(message=><article className={`message message-${message.role}`} key={message.id}>
+              <div className="message-meta"><span className="avatar" aria-hidden="true">{message.role==='user'?'Y':'A'}</span><strong>{message.role==='user'?'You':message.role==='system'?'System':'Axon'}</strong></div>
+              <p>{message.text}</p>
+            </article>)}
+            {thread.stream && <article className="message message-assistant"><strong>Axon</strong><p>{thread.stream}</p></article>}
             <div ref={endRef}/>
           </div>
         )}
       </div>
+      {thread.pending && <section className="approval-panel" aria-label="Pending action">
+        <h2>Action requires approval</h2>
+        <p>Review the exact backend-proposed action before approving. This includes the target and proposed content.</p>
+        <pre>{JSON.stringify(thread.pending,null,2)}</pre>
+        <PendingDiff key={thread.pending.action_id} action={thread.pending} connected={online}/>
+        {!thread.approvalReady && <p role="status">Waiting for the backend to offer this action on the current connection. Reconnect if needed.</p>}
+        <div className="action-buttons">
+          <button type="button" className="secondary-button" disabled={!online||!thread.approvalReady} onClick={()=>decide(thread.pending!,'reject')}>Reject action</button>
+          <button type="button" className="primary-button" disabled={!online||!thread.approvalReady} onClick={()=>decide(thread.pending!,'approve')}>Approve action</button>
+        </div>
+      </section>}
+      {thread.error && <p role="alert" className="notice">{thread.error}</p>}
+      {notice && <p role="status" className="notice">{notice}</p>}
       <form className="composer" onSubmit={submit}>
         <label className="sr-only" htmlFor="prompt">Describe a task</label>
-        <textarea id="prompt" value={draft} onChange={e => setDraft(e.target.value)}
-          placeholder="Describe a task to preview…" rows={3} maxLength={4000}/>
+        <textarea id="prompt" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Describe a task…" rows={3} maxLength={8000}/>
+        <label htmlFor="attachments" className="attachment-label">Document attachment paths (optional)</label>
+        <textarea id="attachments" className="attachment-input" value={attachments} onChange={e=>setAttachments(e.target.value)} rows={1} maxLength={4100} placeholder="documents/notes.pdf" />
         <div className="composer-footer">
-          <span>Local preview · no model calls</span>
-          <button className="primary-button" type="submit" disabled={!draft.trim()}>
-            Preview send <span aria-hidden="true">↑</span>
-          </button>
+          <span>{thread.mode==='local_only'?'Local only · no cloud calls':'Cloud-capable mode · explicit authorization'}</span>
+          <div className="action-buttons">
+            {busy && <button className="secondary-button" type="button" disabled={!online||cancelSent} onClick={()=>{if(onCancel()){setCancelSent(true);setNotice('Cancellation requested. Waiting for confirmation.')}}}>Cancel run</button>}
+            <button className="primary-button" type="submit" disabled={!online||busy||!draft.trim()}>Send</button>
+          </div>
         </div>
       </form>
-      <p className="conversation-note">Preview sessions are held in memory and reset when Axon reloads.</p>
+      <p className="conversation-note">Files are referenced by workspace-relative paths. Session credentials remain in memory.</p>
     </section>
   )
 }

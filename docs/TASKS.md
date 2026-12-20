@@ -17,8 +17,8 @@ Statuses: READY (dependencies done, unclaimed), TODO (not ready), ACTIVE (claime
 | AX-030 | 3 | DONE | Reader/Coder | AX-021 | Reader PDF/web pipeline, lazy fastembed and LanceDB lock; artifact and offline retrieval tests |
 | AX-031 | 3 | DONE | Reader/Coder | AX-021 | Coder tools, venv, UTF-8, 60s timeout, approval/audit and descendant termination tests |
 | AX-032 | 3 | DONE | Backend | AX-021, AX-022 | REST/WS events, authenticated range streaming, cancel and reconnect protocol tests |
-| AX-040 | 4 | ACTIVE | Frontend | AX-012, AX-032 | Store per thread, live chat, HITL, artifacts, editor/diff, graph; mocked and integrated UI tests |
-| AX-041 | 4 | ACTIVE | Desktop | AX-013, AX-032 | Sidecar port/token, launch/stop/close and process-tree checks on Windows/macOS |
+| AX-040 | 4 | REVIEW | Frontend | AX-012, AX-032 | Store per thread, live chat, HITL, artifacts, editor/diff, graph; mocked and integrated UI tests |
+| AX-041 | 4 | REVIEW | Desktop | AX-013, AX-032 | Sidecar port/token, launch/stop/close and process-tree checks on Windows/macOS |
 | AX-042 | 4 | TODO | Security/QA | AX-030, AX-031, AX-040, AX-041 | Offline end-to-end checks for modes, isolation, HITL, reconnect, cancel and skill inactivity |
 | AX-050 | 5 | TODO | Skills | AX-022, AX-042 | Optional media agent, local fallback and GPU mutex; mocked cloud and opt-in tests |
 | AX-051 | 5 | TODO | Frontend | AX-050 | Media gallery/player for explicit media artifacts; no inactive media dependency load |
@@ -67,3 +67,9 @@ Phase 4 claims (remote base 769847db4525698381b7594460466699e29e7e1d; local base
 - AX-040 / phase4_frontend: agent/ax040, exclusive src/, package manifest/lock and frontend build config.
 - AX-041 / phase4_desktop: agent/ax041, exclusive src-tauri/.
 - Lead: backend sidecar startup/readiness contract, shared integration, CI and docs. AX-042 begins only after both component handoffs.
+
+Phase 4 implementation handoffs (validation pending):
+- AX-040 / frontend: agent/ax040, local 708540a; 11 tests and production build passed. Actual Chromium QA identified unbound browser fetch; lead fixed receiver in c630bbe and reran tests/build.
+- AX-041 / desktop: agent/ax041, local 8f620ab; six static checks passed; three native lifecycle tests require Windows/macOS CI. Lead added actual Python sidecar and two subprocess tests. Initial native macOS readiness test timed out; investigate before integration.
+- AX-042 / QA: agent/ax042, local b525cae (lead cherry-pick 099bf5b); real loopback HTTP/WS smoke and three actual Chromium E2E tests passed with MockLLM, including mode/session isolation, HITL reject/restore/approve, artifact preview/download and cancellation.
+- Lead: integrated 177 backend tests and 158 subtests, 11 frontend tests, six desktop static checks and three browser tests; production build passed. Original specification remains unchanged. Remote cross-platform validation required before DONE.

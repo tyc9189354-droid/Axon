@@ -2,7 +2,7 @@
 
 Local-first desktop AI studio with a modular multi-agent core and explicitly activated skills.
 
-**Status:** Phase 3 backend with authenticated runtime transport, local document retrieval and approval-bound limited Coder tools. React remains an offline mock and Tauri is a minimal host; general untrusted code execution and a production desktop release are not implemented.
+**Status:** Phase 4 integrates the authenticated backend, live React studio and prepared Tauri/Python sidecar. General untrusted code execution, paid media skills and a packaged production desktop release are not implemented.
 
 ## Start here
 
@@ -50,6 +50,6 @@ npm run build
 npm run dev
 ```
 
-Open http://localhost:1420 for the offline mock studio. It does not call a backend or model; its sessions are in memory. See [desktop guide](docs/DESKTOP.md) before using Tauri.
+Open http://localhost:1420; connect using the local backend address and the session token from your launching shell. The disconnected UI sends no requests. Thread state is restored by UUID and the session credential stays in memory. For desktop development first prepare the backend with uv sync --locked and use the [desktop guide](docs/DESKTOP.md). No real provider is required for offline tests.
 
-No cloud credentials are required for these checks.
+No cloud credentials are required for these checks. A real provider must be explicitly configured for real inference (see the core guide). Browser E2E is a separate command from backend unit tests: build the frontend, select a Chromium executable via AXON_CHROMIUM_PATH or install Playwright Chromium, then run `cd backend && uv run --locked pytest -q e2e`.

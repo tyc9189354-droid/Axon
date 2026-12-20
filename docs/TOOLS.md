@@ -1,6 +1,6 @@
 # Phase 3 backend tools and transport
 
-This is a local backend developer milestone, not a packaged desktop release. The Phase 1 React mock and Tauri shell are unchanged. The v1.6 specification remains authoritative.
+This is a local backend developer milestone, not a packaged desktop release. Phase 4 connects the React client and developer Tauri shell to these APIs. See [DESKTOP.md](DESKTOP.md). The v1.6 specification remains authoritative.
 
 ## Start the backend
 
@@ -50,4 +50,4 @@ Use GET state to restore checkpoint and latest sequence, then connect WS. An ord
 
 ## Security and next steps
 
-Local checkpoint and vector data are not encrypted; the application is single-process, with a shared single-user session and trusted workspace. Enable OS-level isolation and verified lifecycle before general execution. Full frontend integration, Tauri token generation/sidecar lifecycle and E2E are Phase 4; paid media generation stays disabled.
+Local checkpoint and vector data are not encrypted; the application is single-process, with a shared single-user session and trusted workspace. Enable OS-level isolation and verified lifecycle before general execution. Phase 4 provides authenticated frontend, sidecar token and lifecycle, and offline E2E; paid media generation stays disabled. Provider inference, general shell and native release packaging remain incomplete.

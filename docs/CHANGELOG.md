@@ -5,6 +5,9 @@ Not a product release log until the application is runnable and verified.
 ## Unreleased — 2026-12-20
 
 ### Added
+- Phase 4 live React client, strict event parser, per-thread reconnect, exact pending approval, artifacts/downloads, local Monaco preview/diff and React Flow.
+- Native Tauri prepared uv sidecar supervisor, random session token, authenticated loopback readiness, single local IPC and parent pipe/process-tree cleanup.
+- Browser offline E2E gate and native sidecar lifecycle tests.
 - Phase 3 explicit document PDF/HTML/text parsing, safe public web reads, lazy multilingual CPU embeddings, serialized LanceDB retrieval and lexical fallback, local briefs.
 - Approval-bound project file read/write/delete/mkdir, offline fresh venv/syntax diagnostics, bounded subprocess output and process-tree cleanup.
 - Protected REST metadata/state/file range and JSON WS transport, persistent sequence counters, reconnect, cancel and socket-bound HITL.
@@ -30,5 +33,5 @@ Not a product release log until the application is runnable and verified.
 - Original v1.6 specification at docs/spec.md.
 
 ### Not yet implemented
-- Arbitrary user-code/shell execution, fully isolated OS sandbox, real provider/embedding inference verification, live UI/backend integration, native sidecar lifecycle, installer and end-to-end product tests. Static web reader cannot execute JavaScript; provider-token streaming and usage telemetry remain deferred.
+- Arbitrary user-code/shell execution, fully isolated OS sandbox, real provider/embedding inference verification, native GUI startup/packaging/installer, tray support and full production end-to-end product tests. Static web reader cannot execute JavaScript; provider-token streaming and usage telemetry remain deferred.
 - No release tag or desktop installer.

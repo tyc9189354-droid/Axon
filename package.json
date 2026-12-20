@@ -11,10 +11,13 @@
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview --host localhost",
-    "test": "node --experimental-strip-types --test src/tests/threadModel.test.ts",
+    "test": "node --experimental-strip-types --test src/tests/*.test.ts",
     "tauri": "tauri"
   },
   "dependencies": {
+    "@tauri-apps/api": "2.13.0",
+    "@xyflow/react": "12.12.1",
+    "monaco-editor": "0.52.2",
     "react": "19.1.1",
     "react-dom": "19.1.1",
     "zustand": "5.0.8"

@@ -390,15 +390,22 @@ mod tests {
     #[test]
     fn native_authenticated_readiness_and_graceful_stdin_stop() {
         const SERVER: &str = r#"
-import os, json, sys, threading
+import os, json, sys, threading, socketserver
 from http.server import HTTPServer, BaseHTTPRequestHandler
+# HTTPServer.server_bind() resolves the hostname via socket.getfqdn(),
+# which can exceed the startup deadline on offline/native CI. Like the
+# actual sidecar, this fixture uses numeric loopback exclusively.
+class LoopbackServer(HTTPServer):
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         valid=self.path == '/api/skills' and self.headers.get('Authorization') == 'Bearer '+os.environ['SESSION_TOKEN']
         self.send_response(200 if valid else 401)
         self.end_headers()
     def log_message(self, *args): pass
-server=HTTPServer(('127.0.0.1',0), Handler)
+server=LoopbackServer(('127.0.0.1',0), Handler)
 threading.Thread(target=server.serve_forever,daemon=True).start()
 print(json.dumps({'port':server.server_port}), flush=True)
 sys.stdin.buffer.read()
@@ -412,7 +419,7 @@ server.server_close()
         assert!(authenticated_ready(port, &token));
         sidecar.stop(Duration::from_secs(5));
         assert!(!authenticated_ready(port, &token));
-        assert!(sidecar.child.try_wait().unwrap().is_some());
+        assert!(sidecar.child.try_wait().unwrap().unwrap().success(), "server did not stop gracefully");
     }
 
     #[test]

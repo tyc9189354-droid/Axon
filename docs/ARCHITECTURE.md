@@ -1,6 +1,6 @@
 # Target architecture
 
-Status: Phase 3 implements authenticated REST/WS, explicit local Reader ingestion/RAG, approved restricted Coder operations and persistent graph/skills. UI remains mock, Tauri minimal; arbitrary code execution, native sidecar lifecycle and runnable media remain planned. See [Phase 3 tools](TOOLS.md) and [Phase 2 core](CORE.md). [spec.md](spec.md) v1.6 takes precedence. See [decisions](DECISIONS.md) for rationale.
+Status: Phase 3 implements authenticated REST/WS, explicit local Reader ingestion/RAG, approved restricted Coder operations and persistent graph/skills. Phase 4 connects live UI and native sidecar runtime, with browser E2E and native lifecycle gates. Arbitrary code execution, native GUI installer and runnable media remain planned. See [Phase 3 tools](TOOLS.md) and [Phase 2 core](CORE.md). [spec.md](spec.md) v1.6 takes precedence. See [decisions](DECISIONS.md) for rationale.
 
 ## Runtime boundaries
 

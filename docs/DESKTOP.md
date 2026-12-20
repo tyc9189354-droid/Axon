@@ -1,40 +1,36 @@
-# Desktop shell — AX-013
+# Desktop shell — AX-013 / AX-041
 
-Phase 1 establishes a minimal Tauri v2 desktop host for the frontend mock. It does not start or connect to the Python backend, allocate a session port or token, expose native plugins, create a tray icon, produce signed installers, or manage worker process trees. Those features have separate acceptance gates in AX-041 and AX-042. The initial bundle identifier (`com.axon.studio`) and version (`0.1.0`) are provisional development values, not a release identity.
+Phase 4 implements a developer desktop host, not a signed or self-contained installer. It starts the prepared Python runtime through uv, supplies a session token to the local renderer, supervises the backend and stops on close. The bundle remains disabled.
 
-## Prerequisites and commands
+## Prerequisites and launch
 
-Before a native build, install the [Tauri v2 prerequisites](https://v2.tauri.app/start/prerequisites/) and a stable Rust toolchain (Rust/Cargo). Windows requires the MSVC C++ build tools, Windows SDK and WebView2 runtime; macOS requires Xcode Command Line Tools. Linux contributors need a WebKitGTK 4.1 development environment and the packages specified for their distribution. Use Node.js/npm compatible with the frontend manifest. Python/uv is not invoked by this shell yet.
-
-Run the following from the repository root after installing frontend dependencies (`npm ci` when a committed lockfile is available, otherwise `npm install`):
+Install Python 3.12, uv on PATH, Node.js 22.12+ (CI uses 24), stable Rust and the native [Tauri v2 prerequisites](https://v2.tauri.app/start/prerequisites/): Windows MSVC/SDK/WebView2; macOS Xcode command-line tools; Linux WebKitGTK development libraries. The backend must be synchronized deliberately before launch. Development from repository root:
 
 ```sh
-# If Tauri CLI is available as a frontend development dependency:
+cd backend
+uv sync --locked
+cd ..
+npm ci
 npm run tauri -- dev
-npm run tauri -- build --no-bundle
+```
 
-# Or install a compatible Tauri v2 Cargo CLI, then use it instead:
-cargo install tauri-cli --version '^2.0.0' --locked
-cargo tauri dev
-cargo tauri build --no-bundle
+The Rust supervisor runs `uv run --locked --no-sync python -m app.sidecar` from the trusted checkout backend directory, with UV_OFFLINE=true, UV_PYTHON_DOWNLOADS=never and PYTHONUTF8=1. It will not silently install dependencies or start a mock provider. The developer can set trusted absolute AXON_BACKEND_DIR and AXON_UV_PATH when running from a relocated executable; no renderer-controlled path or command. Set local model or Gemini configuration in the backend process environment if real inference is wanted (see [CORE.md](CORE.md)). Missing providers fail closed.
 
-# Independent native compilation smoke check:
+```sh
 npm run build
-cargo check --manifest-path src-tauri/Cargo.toml
-
-# Static checks (stdlib only, no Rust/Node required):
+cargo check --manifest-path src-tauri/Cargo.toml --features custom-protocol
+cargo test --manifest-path src-tauri/Cargo.toml --bin axon --features custom-protocol
 python3 -m unittest discover -s src-tauri/tests -v
 ```
 
-The [Tauri CLI documentation](https://v2.tauri.app/reference/cli/) explains the CLI alternatives. Tauri development opens `http://localhost:1420` using `npm run dev`; production builds compile `../dist` after `npm run build`, as declared in [tauri.conf.json](../src-tauri/tauri.conf.json). Bundling is disabled until cross-platform packaging and signing have explicit acceptance criteria.
+The browser dev UI connects manually to a loopback backend. The desktop renderer polls the native backend_connection command while the supervisor is starting, up to a bounded deadline. Startup failure is sanitized; fix the prepared backend and relaunch the native application. The session token is generated afresh, not stored or passed in a command-line argument.
 
-## Security boundaries
+## Native lifecycle and security
 
-- The main window's explicit [capability](../src-tauri/capabilities/main.json) contains zero native permissions and no remote URL rules. No Rust IPC commands, Tauri plugins, shell execution, global Tauri JavaScript object or native filesystem bridge are registered.
-- Production CSP allows only self-hosted scripts and connections, self-hosted fonts, local/data/blob images and inline styles for UI layout. No remote scripts, frames, objects, or form submission. The dev CSP separately permits the local Vite development server and refresh scripts. See [Tauri capability documentation](https://v2.tauri.app/security/capabilities/).
-- Phase 4 must deliberately design authenticated loopback-only communication, dynamic port handling, session token exchange, startup checks and process-tree lifetime before relaxing any permissions or connection policy. Tokens must never be committed or logged, and exposing cloud keys to the webview is prohibited.
-- A restricted shell capability is not an OS sandbox for future Python subprocesses; test process isolation, closure and cancellation independently.
+- Python binds the actual 127.0.0.1 port 0 listener and emits one bounded JSON readiness line after Uvicorn startup, not a release/rebind address. Rust verifies the port with an authenticated direct loopback request before publishing the connection. Session token 32 random bytes encoded as hex, available solely through the local main-window IPC command. No cloud key sent to webview.
+- Local main capability only allow-backend-connection, no shell/filesystem plugin, global Tauri object or remote permissions. Production CSP permits only local assets, IPC and loopback WebSocket/HTTP; local Monaco workers, fonts and safe blob downloads. No external script loader. Dev origin is localhost:1420.
+- Parent pipes are held by Rust; EOF triggers Python graceful shutdown and cancellation of active graph jobs. Windows Job Object and Unix process group supervise normal descendants; Rust waits 12 seconds then force-kills the owned group if necessary. Python has 8s graceful shutdown setting. No OS isolation for hostile user-code execution; on Unix forcibly detached process groups or abrupt SIGKILL can evade group cleanup, so general arbitrary tools remain disabled.
+- A normal WebSocket disconnect is not cancellation; explicit cancellation or native close stops active tasks. Session token is held in renderer memory; state restored via known thread UUID (no thread-list API). Reconnecting does not replay actions.
+- Native prerequisite checks are developer launch checks, not a full installer/tray/auto-update system. Cargo.lock is not yet committed (Rust unavailable on local implementation host); native GUI launch and package/signing still require explicit tests.
 
-## Test evidence and limitations
-
-The five static checks in [test_shell_config.py](../src-tauri/tests/test_shell_config.py) cover the frontend hook/URL/dist contract, local-only empty capability, basic CSP restrictions, lack of plugins and presence/headers of the original PNG/ICO icon assets. These passed on the development host with Python 3.12. No native compile, launch or Windows/macOS smoke test was possible locally because `cargo` and `rustc` were not installed (`cargo check ...`: exit 127). A Cargo lockfile could not be generated. Remote [Phase 1 CI](https://github.com/tyc9189354-droid/Axon/actions/runs/50569682981) ran the five static tests and cargo check with custom-protocol successfully on Windows and macOS. Native launch, bundling and installer verification remain out of scope; Cargo.lock is still not committed (CI resolves dependencies during compilation). Generate and review it on a Rust-capable development host before release.
+Native unit tests launch a real Python HTTP server and a descendant listener to verify authenticated readiness, EOF shutdown and force-stop; the Python backend tests also invoke the actual sidecar entry point and verify its pipe-driven stop. Native tests do not imply a GUI launch or packaging certification.
