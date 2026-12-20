@@ -226,16 +226,16 @@ def test_packaged_opt_in_metadata_does_not_import_skill(monkeypatch):
     monkeypatch.delenv("AXON_MEDIA_ENABLED", raising=False)
     imports = []
     registry = SkillRegistry(importer=imports.append, dependency_probe=lambda name: True)
-    assert not registry.metadata()[0]["dependencies_ready"]
+    assert not next(row for row in registry.metadata() if row["id"]=="media")["dependencies_ready"]
     with pytest.raises(SkillRegistryError):
         registry.route_options(["media"])
     assert not imports
     monkeypatch.setenv("AXON_MEDIA_ENABLED", "true")
     monkeypatch.setattr("app.skills.registry.shutil.which", lambda name: "/trusted/" + name)
     # Media implementation is provided by AX-050's media runtime worktree.
-    assert registry.metadata()[0]["dependencies_ready"]
+    assert next(row for row in registry.metadata() if row["id"]=="media")["dependencies_ready"]
     assert "skill:media" in registry.route_options(["media"])
     assert not imports
     monkeypatch.setattr("app.skills.registry.shutil.which", lambda name: None)
-    assert not registry.metadata()[0]["dependencies_ready"]
+    assert not next(row for row in registry.metadata() if row["id"]=="media")["dependencies_ready"]
     assert not imports
