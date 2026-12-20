@@ -10,3 +10,21 @@ Ordinary unsigned previews never query the updater or install a downloaded binar
 4. Manually run Axon signed updater preparation on main. Inspect the platform candidates and signatures; these are test artifacts, not a public release. A stable release must use a new version, verify both platform signatures and signed version metadata, and pass installed signed update tests, invalid/tampered package rejection, downgrade rejection, interruption and state preservation. Only then publish a stable GitHub Release with platform assets and latest.json containing version, date, per-platform URL and signature. Do not publish a stable manifest with missing or unverified signatures.
 
 The signing workflow has no release-write permission. Automatic stable publication is deliberately blocked until an owner-approved, end-to-end signed update gate exists. Windows Authenticode and Apple signing/notarization are distinct from Tauri's update authentication and require separate credentials. Existing unsigned previews cannot become signed automatically and will need a one-time installation of the first signed version.
+
+### One-time local key generation shortcut
+
+Once Node/npm dependencies and GitHub CLI are installed and the protected environment exists, use a **new dedicated private directory** outside your checkout. On Windows PowerShell, for example:
+
+```powershell
+python scripts/setup_updater_signing.py --generate "$HOME\.axon-signing\axon.key"
+```
+
+On macOS:
+
+```bash
+python3 scripts/setup_updater_signing.py --generate "$HOME/.axon-signing/axon.key"
+```
+
+The interactive helper restricts the fresh directory and key, uses Tauri's password prompt, verifies the key can sign, checks matching public/private key IDs, and places credentials in the protected environment through the local authenticated GitHub CLI. If you only want to generate and back up the key now, use `--generate-only`; rerun with the key path and no flag to provision GitHub later. Never rerun generation against an existing key directory, and do not put key material in chat.
+
+The manual signed workflow now builds both platform candidates, runs installed-payload smoke tests, and independently checks final update bytes and the authenticated version comment using minisign on a separate Linux runner. It stages the final EXE, DMG, update archive, detached signatures, SHA256SUMS.txt and latest.json; no release-write permission is granted. The standalone updater signature verification workflow uses disposable test keys and checks wrong-key, tampered-byte and wrong-version rejection. These are not a substitute for an actual signed installed version-to-version upgrade on both target OSes. The manifest is a candidate for a new unique release version, not an invitation to publish before the remaining gates pass.

@@ -1,0 +1,32 @@
+name: Axon updater signature verification
+
+on:
+  push:
+    branches: [main, updater-signing-validation]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  signature:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install verifier and pinned Tauri CLI
+        run: |
+          sudo apt-get update && sudo apt-get install -y minisign
+          npm ci --no-audit --no-fund
+      - name: Test real ephemeral signatures and rejection cases
+        run: python3 scripts/test_signed_release.py
