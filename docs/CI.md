@@ -6,7 +6,7 @@ The repository now has Phase 1 foundations. [governance.yml](../.github/workflow
 
 Local command: `python3 scripts/check_governance.py` from repository root. It checks required files, basic relative links in governance Markdown, task row structure, known dependency IDs, dependency cycles and readiness consistency. It is not a Markdown parser, security scanner or application test. The specification is not rewritten by the checker.
 
-[phase1.yml](../.github/workflows/phase1.yml) adds locked uv offline backend/security tests on Linux and Windows, locked npm test/typecheck/build on Linux, and frontend build + desktop static checks + cargo check on Windows/macOS. It also runs on the Phase 1 validation branch before integration. Native compilation is distinct from desktop runtime or packaging certification. Cargo.lock is pending generation on a Rust-capable host.
+[phase1.yml](../.github/workflows/phase1.yml) adds locked uv offline backend/security tests on Linux and Windows, locked npm test/typecheck/build on Linux, and frontend build + desktop static checks + cargo check on Windows/macOS. It also runs on the Phase 1 validation branch before integration. Native compilation is distinct from desktop runtime or packaging certification. Cargo.lock is pending generation on a Rust-capable development host. Candidate c373984df5d8be2c3e2a548feac7737abccc9784 passed all [Phase 1 jobs](https://github.com/tyc9189354-droid/Axon/actions/runs/50569682981) and [governance](https://github.com/tyc9189354-droid/Axon/actions/runs/50569682939).
 
 Local commands are documented in [README.md](../README.md) and [DESKTOP.md](DESKTOP.md). No providers or paid models are called.
 

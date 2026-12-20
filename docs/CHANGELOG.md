@@ -14,6 +14,9 @@ Not a product release log until the application is runnable and verified.
 - Planned architecture, dependency-driven task board, ADRs and baseline CI plan.
 - Governance validation script and a documentation-only GitHub Actions workflow.
 
+### Verified
+- Phase 1 integration: 41 local distinct tests passed; frontend production build, Linux/Windows backend/security, Windows/macOS Rust compile checks and governance succeeded on the validation branch. Browser interaction and native application launch still require verification.
+
 ### Unchanged
 - Original v1.6 specification at docs/spec.md.
 
