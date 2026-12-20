@@ -2,7 +2,7 @@ name: Axon regression checks
 
 on:
   push:
-    branches: [main, phase1-validation, phase2-validation]
+    branches: [main, phase1-validation, phase2-validation, phase3-validation]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v6
         with:

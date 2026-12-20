@@ -2,7 +2,7 @@
 
 Local-first desktop AI studio with a modular multi-agent core and explicitly activated skills.
 
-**Status:** Phase 2 in-process runtime core with model routing, lazy skill registry and persistent LangGraph/HITL. React remains an offline mock, Tauri is a minimal host; no live execution API, actual reader/coder tools or production release yet.
+**Status:** Phase 3 backend with authenticated runtime transport, local document retrieval and approval-bound limited Coder tools. React remains an offline mock and Tauri is a minimal host; general untrusted code execution and a production desktop release are not implemented.
 
 ## Start here
 
@@ -15,6 +15,7 @@ Local-first desktop AI studio with a modular multi-agent core and explicitly act
 - [CI plan](docs/CI.md) — current and future quality gates.
 - [Security foundation](docs/SECURITY.md) — path and token validation, threat model.
 - [Desktop shell](docs/DESKTOP.md) — native prerequisites and commands.
+- [Phase 3 tools and transport](docs/TOOLS.md) — local runtime, restrictions and API examples.
 - [Phase 2 core](docs/CORE.md) — model configuration, offline core demo, checkpoint and approval semantics.
 
 Run the initial documentation check from the repository root:
@@ -34,11 +35,11 @@ Backend (separate terminal):
 ```sh
 cd backend
 uv sync --locked
-uv run --locked python -m unittest discover -s tests -v
-uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000
+uv run --locked pytest -q
+uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-Only GET /health is exposed. It reports initialized core and configuration metadata, never secret values. The actual graph is available in-process; see [Phase 2 core](docs/CORE.md) for the offline demo. Public REST/WS execution is deferred to AX-032.
+GET /health remains public and reports configuration metadata, never secrets. For protected REST/WS supply a fresh SESSION_TOKEN in the launching shell; see [Phase 3 tools and transport](docs/TOOLS.md).
 
 Frontend (repository root):
 

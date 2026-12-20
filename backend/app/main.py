@@ -1,12 +1,9 @@
-"""FastAPI lifespan owns the Phase 2 core. Only /health is public.
-
-The in-process graph service is not a transport endpoint. AX-032 will add the
-authenticated HTTP/WebSocket execution interfaces once tools are integrated.
-"""
+"""FastAPI lifespan owns graph, audit and authenticated local transport."""
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from importlib.util import find_spec
 import os
+import logging
 from pathlib import Path
 
 import aiosqlite
@@ -16,9 +13,10 @@ from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from starlette.responses import JSONResponse
 
 from app.agents.graph import GraphService, build_graph
+from app.api.transport import Transport, QueryRedactor, install_routes
 from app.config import ModelRouter, build_model_router
 from app.memory.audit import AuditStore
-from app.security import ALLOWED_CORS_ORIGINS
+from app.security import ALLOWED_CORS_ORIGINS, verify_session_token
 from app.skills.registry import SkillRegistry
 
 _DEFAULT_WORKSPACE = Path(__file__).resolve().parents[2] / "workspace"
@@ -37,6 +35,7 @@ def create_app(
     registry: SkillRegistry | None = None,
     checkpoint_path: str | Path | None = None,
     workspace_root: str | Path | None = None,
+    session_token: str | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
@@ -45,6 +44,14 @@ def create_app(
         database = Path(checkpoint_path or root / "axon.sqlite").resolve()
         database.parent.mkdir(parents=True, exist_ok=True)
         root.mkdir(parents=True, exist_ok=True)
+        for directory in ("documents", "projects"):
+            child = root / directory
+            child.mkdir(exist_ok=True)
+            if child.is_symlink() or child.is_junction() or not child.is_dir():
+                raise ValueError("Workspace directories must not be linked.")
+        # DEV_MODE uses the same authentication as normal local development:
+        # supply a SESSION_TOKEN manually when Tauri is not running.
+        application.state.session_token = session_token if session_token is not None else os.environ.get("SESSION_TOKEN")
         effective_router = router if router is not None else build_model_router()
         effective_registry = registry if registry is not None else SkillRegistry()
         async with aiosqlite.connect(database, timeout=5) as checkpoint_connection:
@@ -57,19 +64,31 @@ def create_app(
                 await audit.setup()
                 graph_service = GraphService(
                     build_graph(effective_router, effective_registry, audit, checkpointer, root),
-                    effective_registry, audit,
+                    effective_registry, audit, root,
                 )
                 application.state.graph_service = graph_service
                 application.state.model_router = effective_router
                 application.state.skill_registry = effective_registry
                 application.state.core_graph_ready = True
                 application.state.lifespan_active = True
-                try:
-                    yield
-                finally:
-                    application.state.lifespan_active = False
-                    application.state.core_graph_ready = False
-                    await graph_service.close()
+                async with aiosqlite.connect(database, timeout=5) as transport_connection:
+                    await _configure_sqlite(transport_connection)
+                    transport = Transport(graph_service, transport_connection, root, database)
+                    await transport.setup()
+                    application.state.transport = transport
+                    redactor = QueryRedactor()
+                    loggers = [logging.getLogger("uvicorn.access"), logging.getLogger("uvicorn.error")]
+                    for logger in loggers:
+                        logger.addFilter(redactor)
+                    try:
+                        yield
+                    finally:
+                        application.state.lifespan_active = False
+                        application.state.core_graph_ready = False
+                        await transport.close()
+                        await graph_service.close()
+                        for logger in loggers:
+                            logger.removeFilter(redactor)
 
     application = FastAPI(
         title="Axon Backend",
@@ -95,9 +114,9 @@ def create_app(
         return JSONResponse(
             {
                 "status": "ok" if active else "starting",
-                "runtime_ready": False,  # No live transports or tools yet.
+                "runtime_ready": bool(active and verify_session_token(application.state.session_token, application.state.session_token)),
                 "core_graph_ready": bool(getattr(application.state, "core_graph_ready", False)),
-                "phase": "core",
+                "phase": "transport",
                 "gemini_configured": bool(os.environ.get("GEMINI_API_KEY")),
                 "local_llm": availability.get("local_llm", "not_checked"),
                 "fastembed": "available" if find_spec("fastembed") else "not_installed",
@@ -107,6 +126,7 @@ def create_app(
             status_code=200 if active else 503,
         )
 
+    install_routes(application)
     return application
 
 

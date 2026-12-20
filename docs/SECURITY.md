@@ -93,7 +93,7 @@ calls. Integrate a persisted pending action with a one-time request identity,
 exact approved parameters, invalidation on change or cancellation, and an
 audited decision and outcome. An approval does not override path validation,
 provider restrictions or an OS safety boundary. Do not execute high-risk
-actions until the authorization mechanism is implemented. The Phase 2 trusted in-process service implements one-shot diagnostic approval, cancel and replay guards (ADR-009); general tool/transport approval identity and authorization remain future work. See [CORE.md](CORE.md).
+actions until the authorization mechanism is implemented. Phase 3 adds authenticated transport, exact action snapshot/hash approval, durable claims and restricted file/venv operations. The unchanged v1.6 wire contract binds one offered action per thread/socket; reconnect for later approvals. General shell/user-code execution remains disabled. See [TOOLS.md](TOOLS.md) and ADR-010.
 
 ## Offline validation
 
@@ -111,3 +111,9 @@ that is not equivalent to a passed symlink test. Run on native Windows and
 macOS as well as Linux before releasing. This command needs only Python 3.12
 standard-library modules; it does not start the sidecar, run user commands,
 call a model or consume API credits.
+
+### Phase 3 controls and remaining limitations
+
+- A single local session token authorizes all threads; no multi-user tenancy or encryption. Strict HTTP and WS origin checks, query redaction, native range streaming restricted to approved visible directories with hidden/system/credential file denial. Use loopback and disable access logs.
+- Reader runs only explicit document paths or first-line public URL commands; pinned public address, no redirects/JS/subresources; cache-only embedding default, opt-in download. Local brief excerpts never route to the cloud. Parser resource isolation and hostile same-user races remain unmitigated by an OS sandbox.
+- Coder operations require persisted approval and an exact precondition/digest; reject symlinks, reparse points, hard links, traversal and changed file snapshots. Audit records op and digest, not raw content. Fresh ephemeral venv with bounded fixed diagnostic scripts only; Windows Job Objects/POSIX process group cleanup. Arbitrary commands, third-party installers, project code/tests and network execution disabled.

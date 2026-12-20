@@ -2,7 +2,7 @@ name: Governance checks
 
 on:
   push:
-    branches: [main, phase1-validation, phase2-validation]
+    branches: [main, phase1-validation, phase2-validation, phase3-validation]
   pull_request:
     branches: [main]
   workflow_dispatch:

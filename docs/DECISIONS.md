@@ -35,3 +35,13 @@ Status: adopted as a conservative implementation convention for the Phase 2 task
 - The in-process checkpoint service is trusted backend code only. AX-032 must enforce authenticated sessions, resume sequencing and replay protection at the transport edge. Do not weaken or alter the existing WebSocket contract without an approved follow-up decision.
 
 Trade-off: fail-closed behavior can stop a task instead of quietly falling back. This is intentional to protect privacy, provenance and paid usage.
+
+## ADR-010 — Phase 3 conservative tool and transport boundary
+
+Status: adopted implementation convention for Phase 3, no spec or wire schema edits. Preserve ADR-009 privacy and exact pending-action semantics.
+
+- Explicit attachments or first-line public URL route directly to Reader. Only local summaries/briefs; gemini_only uses extractive output for document data. Static HTTP reads with pinned public address; Playwright dependency is available but JavaScript/browser execution is not enabled. Supported multilingual MiniLM chosen instead of the spec's illustrative e5 model; cache-only default, lexical fallback.
+- Coder emits one bounded proposal, all operations require HITL, exact target snapshot and durable one-shot claim. No arbitrary user-code/shell execution until real OS isolation exists; ephemeral trusted venv compile/diagnostics only. Tool execution ends the run, avoiding autonomous chained mutations.
+- Single session token, exact CORS/WS origin, protected file namespace and denied internal/linked files. Per-thread sequence durable, event bodies not retained; reconnect from state. Because v1.6 has no action_id in hitl_response, each socket may act on only the pending identity it was offered once per thread; fresh socket required for a later approval. No provider token streaming or usage fabrication.
+
+Phase 4 must integrate frontend and desktop lifecycle with these restrictions, and general execution needs separate OS isolation work before enabling. File, PDF and index isolation does not defend against every same-user concurrent OS mutation; no changes to docs/spec.md.

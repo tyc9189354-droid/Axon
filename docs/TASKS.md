@@ -1,6 +1,6 @@
 # Axon task board
 
-Baseline: specification v1.6. Phase 1 foundations are verified. Phase 2 in-process core is implemented and verified locally and across the validation CI matrix; public runtime transport and actual tools remain planned.
+Baseline: specification v1.6. Phase 1 foundations are verified. Phase 2 in-process core is implemented and verified locally and across the validation CI matrix; Phase 3 restricted reader/coder tools and authenticated transport are locally verified; remote validation is pending.
 
 Statuses: READY (dependencies done, unclaimed), TODO (not ready), ACTIVE (claimed), REVIEW (candidate available), BLOCKED (reason documented), DONE (verified integrated). A role is not a live session assignment. Lead owns the canonical board and updates status/dependencies after every integration. On claim add session, branch, baseline SHA and exact paths in the handoff log.
 
@@ -14,9 +14,9 @@ Statuses: READY (dependencies done, unclaimed), TODO (not ready), ACTIVE (claime
 | AX-020 | 2 | DONE | Backend | AX-010 | ModelRouter, MockLLM, circuit breaker, capability profiles; mocked timeout/429/fallback tests |
 | AX-021 | 2 | DONE | Backend | AX-010, AX-011, AX-020, AX-022 | Graph, supervisor, SQLite checkpoints, retry limits and HITL integration; resume/loop tests |
 | AX-022 | 2 | DONE | Skills | AX-010 | Lightweight registry metadata and explicit dispatch contract; prove inactive modules/prompts not loaded |
-| AX-030 | 3 | READY | Reader/Coder | AX-021 | Reader PDF/web pipeline, lazy fastembed and LanceDB lock; artifact and offline retrieval tests |
-| AX-031 | 3 | READY | Reader/Coder | AX-021 | Coder tools, venv, UTF-8, 60s timeout, approval/audit and descendant termination tests |
-| AX-032 | 3 | READY | Backend | AX-021, AX-022 | REST/WS events, authenticated range streaming, cancel and reconnect protocol tests |
+| AX-030 | 3 | REVIEW | Reader/Coder | AX-021 | Reader PDF/web pipeline, lazy fastembed and LanceDB lock; artifact and offline retrieval tests |
+| AX-031 | 3 | REVIEW | Reader/Coder | AX-021 | Coder tools, venv, UTF-8, 60s timeout, approval/audit and descendant termination tests |
+| AX-032 | 3 | REVIEW | Backend | AX-021, AX-022 | REST/WS events, authenticated range streaming, cancel and reconnect protocol tests |
 | AX-040 | 4 | TODO | Frontend | AX-012, AX-032 | Store per thread, live chat, HITL, artifacts, editor/diff, graph; mocked and integrated UI tests |
 | AX-041 | 4 | TODO | Desktop | AX-013, AX-032 | Sidecar port/token, launch/stop/close and process-tree checks on Windows/macOS |
 | AX-042 | 4 | TODO | Security/QA | AX-030, AX-031, AX-040, AX-041 | Offline end-to-end checks for modes, isolation, HITL, reconnect, cancel and skill inactivity |
@@ -47,4 +47,16 @@ Phase 2 handoffs (remote base 8c608c94afa0f25c1173d36bbc0f88b31c021ab9):
 
 ## Next batch
 
-AX-030, AX-031 and AX-032 are READY following Phase 2 validation. Actual protected runtime transport must review ADR-008/009 and approval binding, while tools must not bypass sandbox/HITL gates.
+AX-030, AX-031 and AX-032 were claimed in parallel, with separate worktrees at local baseline 200b3c7 matching remote main db702526bb68895e842619b4c8f6595deb2dab4d. Actual protected runtime transport must review ADR-008/009 and approval binding, while tools must not bypass sandbox/HITL gates.
+
+Phase 3 claims (remote base db702526bb68895e842619b4c8f6595deb2dab4d):
+- AX-030 / reader: agent/ax030, reader agent, isolated worktree; exclusive doc_tools.py, reader.py, reader tests.
+- AX-031 / coder: agent/ax031, coder agent, isolated worktree; exclusive code_tools.py, coder.py, coder tests.
+- AX-032 / transport: agent/ax032, transport agent, isolated worktree; exclusive main.py, api package, transport and health tests.
+- Lead: shared graph/state/audit, dependencies and lock, integration tests, governance and CI.
+
+Phase 3 handoffs:
+- AX-030 / reader: agent/ax030, local 85f8d32; 38 targeted tests (actual PDF parsing and LanceDB with deterministic vectors, offline SSRF checks).
+- AX-031 / coder: agent/ax031, local 5feaab8; 20 targeted tests (actual temporary venv, compile-only diagnostics, approval, changed target, process-tree timeout/cancel); arbitrary user-code execution disabled.
+- AX-032 / transport: agent/ax032, local 18df9a0 and 561347b; 30 targeted transport/health tests (26 new); authenticated range, state, socket approval, cancellation and reconnect.
+- Lead: local integrated 173 backend tests plus 158 subtests, four frontend tests, five desktop static tests and production frontend build passed. Governance passed; cross-platform CI pending. Original spec unchanged. For scope limitations and safe defaults see [TOOLS.md](TOOLS.md).

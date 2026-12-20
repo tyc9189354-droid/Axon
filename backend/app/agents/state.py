@@ -59,6 +59,7 @@ def truncate_error_context(stderr: str) -> str:
 class GraphAgentState(AgentState):
     """Internal Phase 2 fields; the v1.6 wire contract remains unchanged."""
 
+    attachments: list[str]
     mode: str
     prompt: str
     status: str

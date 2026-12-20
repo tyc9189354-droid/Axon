@@ -5,6 +5,9 @@ Not a product release log until the application is runnable and verified.
 ## Unreleased — 2026-12-20
 
 ### Added
+- Phase 3 explicit document PDF/HTML/text parsing, safe public web reads, lazy multilingual CPU embeddings, serialized LanceDB retrieval and lexical fallback, local briefs.
+- Approval-bound project file read/write/delete/mkdir, offline fresh venv/syntax diagnostics, bounded subprocess output and process-tree cleanup.
+- Protected REST metadata/state/file range and JSON WS transport, persistent sequence counters, reconnect, cancel and socket-bound HITL.
 - Phase 2 ModelRouter with explicit modes, lazy local/Gemini adapters, MockLLM, circuit cooldown, capability-aware context compaction and bounded approved diagnostics.
 - Metadata-only discovery and explicit skill activation/load/dispatch with guarded output. Media remains disabled.
 - Actual in-process LangGraph supervisor, model-only reader/coder plans, SQLite WAL checkpoint, persisted HITL and audit, resume/cancel/replay handling.
@@ -26,5 +29,5 @@ Not a product release log until the application is runnable and verified.
 - Original v1.6 specification at docs/spec.md.
 
 ### Not yet implemented
-- Actual reader/coder tools, live provider inference verification, live UI/backend transport, native sidecar lifecycle, complete OS sandbox/tool HITL, installer and end-to-end product tests.
+- Arbitrary user-code/shell execution, fully isolated OS sandbox, real provider/embedding inference verification, live UI/backend integration, native sidecar lifecycle, installer and end-to-end product tests. Static web reader cannot execute JavaScript; provider-token streaming and usage telemetry remain deferred.
 - No release tag or desktop installer.

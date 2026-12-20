@@ -2,11 +2,11 @@
 
 ## Current gate
 
-The repository has Phase 1 foundations and Phase 2 offline runtime core. [governance.yml](../.github/workflows/governance.yml) runs the standard-library-only [governance checker](../scripts/check_governance.py) on push to main and pull requests (manual dispatch also available). No secrets, cloud models or third-party Python dependencies are required.
+The repository has Phase 1 foundations, Phase 2 runtime core and Phase 3 tools/transport. [governance.yml](../.github/workflows/governance.yml) runs the standard-library-only [governance checker](../scripts/check_governance.py) on push to main and pull requests (manual dispatch also available). No secrets, cloud models or third-party Python dependencies are required.
 
 Local command: `python3 scripts/check_governance.py` from repository root. It checks required files, basic relative links in governance Markdown, task row structure, known dependency IDs, dependency cycles and readiness consistency. It is not a Markdown parser, security scanner or application test. The specification is not rewritten by the checker.
 
-[phase1.yml](../.github/workflows/phase1.yml) runs locked uv pytest across backend/security and Phase 2 graph, model and skill tests on Linux and Windows, locked npm test/typecheck/build on Linux, and frontend build + desktop static checks + cargo check on Windows/macOS. It also runs on Phase 1 and Phase 2 validation branches before integration. Native compilation is distinct from desktop runtime or packaging certification. Cargo.lock is pending generation on a Rust-capable development host. Candidate c373984df5d8be2c3e2a548feac7737abccc9784 passed all [Phase 1 jobs](https://github.com/tyc9189354-droid/Axon/actions/runs/50569682981) and [governance](https://github.com/tyc9189354-droid/Axon/actions/runs/50569682939).
+[phase1.yml](../.github/workflows/phase1.yml) runs locked uv pytest across backend/security and Phase 2 graph, model and skill tests on Linux, Windows and macOS, locked npm test/typecheck/build on Linux, and frontend build + desktop static checks + cargo check on Windows/macOS. It also runs on Phase 1, Phase 2 and Phase 3 validation branches before integration. Native compilation is distinct from desktop runtime or packaging certification. Cargo.lock is pending generation on a Rust-capable development host. Candidate c373984df5d8be2c3e2a548feac7737abccc9784 passed all [Phase 1 jobs](https://github.com/tyc9189354-droid/Axon/actions/runs/50569682981) and [governance](https://github.com/tyc9189354-droid/Axon/actions/runs/50569682939).
 
 Candidate 0ee747f1ddcd3becf75a8e64b1ca3e715400729e passed all five [Phase 2 regression jobs](https://github.com/tyc9189354-droid/Axon/actions/runs/50570702037) and [governance CI](https://github.com/tyc9189354-droid/Axon/actions/runs/50570702014). Both backend platforms passed 86 tests and 158 subtests; frontend tests/build and Windows/macOS desktop static tests and cargo checks passed.
 
@@ -19,7 +19,7 @@ Local commands are documented in [README.md](../README.md) and [DESKTOP.md](DESK
 | AX-010 / AX-011 | Implemented offline pytest with uv lock; later add lint/type checks, MockLLM and protected transport | Linux, Windows |
 | AX-012 | Implemented npm ci, typecheck, model tests, frontend build; later add UI regression | Linux |
 | AX-013 / AX-041 | Static config + compile-check in Phase 1; later Rust lint, native launch and process cleanup smoke | Windows, macOS |
-| AX-021 / AX-032 | Offline checkpoint, retry/circuit breaker, skill isolation and HITL/resume; live API/WS transport remains future work | Linux, Windows |
+| AX-021 / AX-030 / AX-031 / AX-032 | Offline checkpoint, retry/circuit breaker, skill isolation and HITL/resume; authenticated API/WS, Reader and Coder tests in Phase 3 | Linux, Windows, macOS |
 | AX-042 | mocked full workflow and cross-platform regression | Windows, macOS |
 | AX-050 | optional media tests in separate opt-in job with mocks; no paid calls by default | Linux |
 

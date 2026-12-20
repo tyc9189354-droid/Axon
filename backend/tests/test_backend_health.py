@@ -17,7 +17,7 @@ class HealthSmokeTests(unittest.TestCase):
 
     def app(self):
         root = Path(self.temp.name)
-        return create_app(router=ModelRouter(), checkpoint_path=root / "checkpoint.sqlite", workspace_root=root)
+        return create_app(router=ModelRouter(), checkpoint_path=root / "checkpoint.sqlite", workspace_root=root, session_token="")
 
     def test_lifespan_isolated_from_import(self) -> None:
         application = self.app()
@@ -44,10 +44,10 @@ class HealthSmokeTests(unittest.TestCase):
             self.assertNotIn("not-a-real-token", result.text)
             self.assertTrue(result.json()["gemini_configured"])
 
-    def test_unimplemented_sensitive_routes_do_not_exist(self) -> None:
+    def test_sensitive_routes_fail_closed_without_authentication(self) -> None:
         with TestClient(self.app()) as client:
             for route in ("/api/skills", "/api/files", "/api/threads/example/state"):
-                self.assertEqual(client.get(route).status_code, 404)
+                self.assertEqual(client.get(route).status_code, 401)
 
     def test_cors_uses_exact_security_allowlist(self) -> None:
         from app.security import ALLOWED_CORS_ORIGINS

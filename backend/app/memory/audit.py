@@ -96,7 +96,7 @@ class AuditStore:
             return row is not None and row[0] == decision
 
     async def claim_effect(self, action: dict) -> bool:
-        """A process crash after claim fails closed; never retry a cloud effect."""
+        """A process crash after claim fails closed; never retry a claimed effect."""
         async def operation():
             async with self.conn.execute(
                 """UPDATE axon_approvals SET effect_claimed=1 WHERE action_id=?
@@ -105,7 +105,7 @@ class AuditStore:
             ) as cursor:
                 claimed = cursor.rowcount == 1
             if claimed:
-                await self._record(action["thread_id"], "escalation", "claimed", action["action_id"])
+                await self._record(action["thread_id"], "coder_tool" if action.get("kind") == "coder_tool" else "escalation", "claimed", action["action_id"])
             return claimed
 
         return await self._durable_write(operation)
