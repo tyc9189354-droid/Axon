@@ -1,6 +1,6 @@
-# Desktop installation (proposed Phase 7)
+# Desktop installation (Phase 7 preview)
 
-Axon must be installable without a terminal, Python, uv, Node or Rust on the user's machine. This is an installer preview implementation until native packaging and installed-device smoke tests pass. Do not describe developer builds or Actions source checks as downloadable installers.
+Axon must be installable without a terminal, Python, uv, Node or Rust on the user's machine. Native packaging and installed-payload smoke tests passed on hosted Windows x64 and macOS Apple Silicon runners. This remains an unsigned preview, not a production-signed clean-device certification. Do not describe developer builds or Actions source checks as downloadable installers.
 
 ## Intended installer distribution
 
@@ -20,6 +20,8 @@ For local maintainers on the selected native OS, use the same commands as the wo
 
 Intel macOS is not supported by this preview: native packaging test exposed missing x86_64 wheels for cryptography 51.0.1; the locked LanceDB and ONNX Runtime versions also provide only arm64 macOS wheels. A separate dependency compatibility review and native test matrix is required for Intel, rather than treating the failed build as passing. Windows ARM64 is not tested.
 
-## Automatic updates (next gate)
+## Automatic updates (signed candidate gate)
 
 The unsigned preview does not auto-install updates. A secure automatic updater requires a separately provisioned updater signing key, embedded public verification key, signed platform-specific update artifacts, signed release metadata and clean-device upgrade/rollback checks. The private key belongs in protected repository secrets, never in source or public release artifacts. OS code signing and Apple notarization are separate requirements.
+
+See [UPDATER.md](UPDATER.md) for the gated candidate implementation and [RELEASE.md](RELEASE.md) for formal release prerequisites.

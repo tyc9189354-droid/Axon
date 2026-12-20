@@ -61,3 +61,11 @@ Status: adopted extension at owner's request (GitHub opt-in, remote host and SSH
 ## ADR-014 — Self-contained desktop installation preview
 
 Owner requests no-command installation. Use a Tauri native installer override, a build-only managed portable Python distribution and locked wheel payload. The installed native launcher uses only its resource path and per-user app data; no installer-time user environment setup, implicit downloads at app startup, or renderer shell access. Development mode remains separate. Release is gated on native package smoke tests, clean-device checks, review of licenses, signing and notarization. No credentials or staged binaries are committed.
+
+## ADR-015 — Native Windows private ACL and gated preview publication
+
+Use handle-based Windows ACL validation with current-user SID and protected DACLs rather than repeated PowerShell subprocesses. No ACL result cache; reparse points and hardlinks fail closed. Native CI verifies actual key creation, tamper rejection and repeated status requests. The preview publication workflow only accepts both validated installer assets, checksums and the exact main SHA's passing regression and governance results. Draft creation precedes publication; no existing tag or release is overwritten. The unsigned preview cannot perform automatic updates. Tauri updater signatures and publisher code signing/notarization are separate future gates.
+
+## ADR-016 — Protected signed updater preparation
+
+Use a fixed stable release endpoint and Tauri signed-version enforcement. Only signed builds enable update checks; the local renderer offers explicit consent and blocks the UI during an update. Application state and SSH identities remain in per-user data. A separate owner-protected signing workflow uploads candidates without release-write access. No production key or Apple/Windows publisher credentials are present. A stable release requires verified installed upgrades, tamper and downgrade rejection, clean-device tests and independent platform signing checks. See [UPDATER.md](UPDATER.md) and [RELEASE.md](RELEASE.md).

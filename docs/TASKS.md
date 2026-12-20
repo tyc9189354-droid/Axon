@@ -22,11 +22,12 @@ Statuses: READY (dependencies done, unclaimed), TODO (not ready), ACTIVE (claime
 | AX-042 | 4 | DONE | Security/QA | AX-030, AX-031, AX-040, AX-041 | Offline end-to-end checks for modes, isolation, HITL, reconnect, cancel and skill inactivity |
 | AX-050 | 5 | DONE | Skills | AX-022, AX-042 | Optional media agent, local fallback and GPU mutex; mocked cloud and opt-in tests |
 | AX-051 | 5 | DONE | Frontend | AX-050 | Media gallery/player for explicit media artifacts; no inactive media dependency load |
-| AX-060 | 6 | REVIEW | Desktop/Backend | AX-041, AX-042 | Isolated SSH identities, optional GitHub, pinned remote profile and OS-managed server setup |
-| AX-061 | 6 | TODO | Frontend | AX-060 | First-run SSH onboarding, explicit actions and status |
-| AX-062 | 6 | TODO | Security/QA | AX-060, AX-061 | Actual local key, protected API, browser onboarding and cross-platform CI |
-| AX-070 | 7 | TODO | Desktop/Backend | AX-062 | Native Windows NSIS and macOS DMG with isolated portable runtime and user data |
-| AX-071 | 7 | TODO | Security/QA | AX-070 | Verify installers on target devices, signing/notarization and download/release gate |
+| AX-060 | 6 | DONE | Desktop/Backend | AX-041, AX-042 | Isolated SSH identities, optional GitHub, pinned remote profile and OS-managed server setup |
+| AX-061 | 6 | DONE | Frontend | AX-060 | First-run SSH onboarding, explicit actions and status |
+| AX-062 | 6 | DONE | Security/QA | AX-060, AX-061 | Actual local key, protected API, browser onboarding and cross-platform CI |
+| AX-070 | 7 | DONE | Desktop/Backend | AX-062 | Native Windows NSIS and macOS DMG with isolated portable runtime and user data |
+| AX-071 | 7 | REVIEW | Security/QA | AX-070 | Verify installers on target devices, signing/notarization and download/release gate |
+| AX-080 | 8 | TODO | Desktop/Security | AX-071 | Signed updater, key provisioning, signed upgrade and tamper rejection tests |
 
 ## Handoff log template
 
@@ -110,3 +111,7 @@ Phase 6 SSH onboarding claim (owner request: all three modes, GitHub optional; r
 Phase 7 installer preparation: owner requests installation without terminal commands. Separate installer-prep worktree from SSH validation; acceptance remains blocked until AX-062 is done and the native packaging/install gates are verified. See [INSTALLER.md](INSTALLER.md).
 
 Phase 6/7 release-integration: native handle-based Windows ACL replacement to address previous SSH CI timeout, installed-payload SSH onboarding smoke test, exact-SHA regression gates and unsigned prerelease publication via explicit tag marker. Prior package validation 50638675899 passed both Windows and Apple Silicon installed payload tests; previous SSH validation 50637850307 cancelled Windows due to timeout. Final status remains pending integrated validation. Automatic updater is a separate signed-update gate.
+
+Phase 6/7 verified: release-validation fd45360b1e719f1cc2500de0de1517c38f489f3a passed all 12 required jobs ([regression](https://github.com/tyc9189354-droid/Axon/actions/runs/50641360373), [governance](https://github.com/tyc9189354-droid/Axon/actions/runs/50641360298), [installer and distribution](https://github.com/tyc9189354-droid/Axon/actions/runs/50641360305)). Windows native ACL onboarding suite 36/36 (3.21 seconds); actual Windows silent installer and Apple Silicon disk-image payload smoke tests passed, including SSH onboarding. Distribution assets verified; preview publish intentionally skipped outside main. AX-071 remains REVIEW until production signing, clean-device GUI and publication gates are verified.
+
+Phase 8 candidate: updater-validation ab19163f89ae140d183a932f1e842cdd04a07a73 passed eight regression jobs and governance ([regression](https://github.com/tyc9189354-droid/Axon/actions/runs/50642634658), [governance](https://github.com/tyc9189354-droid/Axon/actions/runs/50642634717)). Initial pinned plugin API incompatibility corrected and native compile/lifecycle checks passed on both OSes. Local 20 frontend and 15 static tests passed; ephemeral test signing and version metadata passed. The owner has not provisioned production credentials. Unsigned build updater remains disabled; no production signed upgrade or publisher/notarization claim. AX-080 remains open.
