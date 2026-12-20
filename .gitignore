@@ -39,3 +39,6 @@ Thumbs.db
 
 # Generated installer payload (CI artifact only)
 src-tauri/installer-runtime/
+
+# Build-only signed updater config
+src-tauri/tauri.signed.generated.json

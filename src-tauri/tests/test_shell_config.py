@@ -27,7 +27,7 @@ class ShellConfigTests(unittest.TestCase):
         self.assertEqual(self.cap["identifier"], "main")
         self.assertEqual(self.cap["windows"], ["main"])
         self.assertTrue(self.cap["local"])
-        self.assertEqual(self.cap["permissions"], ["allow-backend-connection"])
+        self.assertEqual(self.cap["permissions"], ["allow-backend-connection", "allow-check-update", "allow-install-update"])
         self.assertNotIn("remote", self.cap)
         self.assertFalse(self.conf["bundle"]["active"])
 
@@ -49,7 +49,7 @@ class ShellConfigTests(unittest.TestCase):
 
     def test_no_shell_plugins(self):
         manifest = tomllib.loads((ROOT / "Cargo.toml").read_text())
-        self.assertEqual(set(manifest["dependencies"]), {"tauri", "serde", "serde_json", "getrandom", "command-group"})
+        self.assertEqual(set(manifest["dependencies"]), {"tauri", "serde", "serde_json", "getrandom", "command-group", "tauri-plugin-updater"})
         self.assertEqual(set(manifest["build-dependencies"]), {"tauri-build"})
         self.assertEqual(manifest["dependencies"]["tauri"]["features"], [])
         self.assertEqual(manifest["package"]["version"], self.conf["version"])
@@ -58,11 +58,11 @@ class ShellConfigTests(unittest.TestCase):
         source = (ROOT / "src/main.rs").read_text()
         build = (ROOT / "build.rs").read_text()
         sidecar = (ROOT / "src/sidecar.rs").read_text()
-        self.assertIn('generate_handler![backend_connection]', source)
+        self.assertIn('generate_handler![backend_connection, updater::check_update, updater::install_update]', source)
         self.assertIn('window.label() != "main"', source)
         self.assertIn('WindowEvent::CloseRequested', source)
         self.assertIn('RunEvent::ExitRequested', source)
-        self.assertIn('commands(&["backend_connection"])', build)
+        self.assertIn('commands(&["backend_connection", "check_update", "install_update"])', build)
         self.assertIn('["run", "--locked", "--no-sync", "python", "-m", "app.sidecar"]', sidecar)
         self.assertIn('getrandom::getrandom', sidecar)
         self.assertIn('.kill_on_drop(true)', sidecar)

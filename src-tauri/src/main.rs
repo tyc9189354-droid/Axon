@@ -1,11 +1,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod sidecar;
+mod updater;
 
 use tauri::{Manager, RunEvent, State, WebviewWindow, WindowEvent};
 
-/// Gate the sole native command to the trusted local main renderer.
-fn local_main(window: &WebviewWindow) -> bool {
+/// Gate native commands to the trusted local main renderer.
+pub(crate) fn local_main(window: &WebviewWindow) -> bool {
     if window.label() != "main" {
         return false;
     }
@@ -30,14 +31,18 @@ fn backend_connection(window: WebviewWindow, backend: State<'_, sidecar::Backend
 }
 
 fn main() {
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    if updater::enabled() {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    builder.manage(updater::Pending::default())
         .setup(|app| {
             let resources = app.path().resource_dir()?;
             let data = app.path().app_data_dir()?;
             app.manage(sidecar::Backend::launch(resources, data));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![backend_connection])
+        .invoke_handler(tauri::generate_handler![backend_connection, updater::check_update, updater::install_update])
         .on_window_event(|window, event| {
             if window.label() == "main" && matches!(event, WindowEvent::CloseRequested { .. }) {
                 if let Some(backend) = window.try_state::<sidecar::Backend>() {

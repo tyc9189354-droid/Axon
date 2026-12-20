@@ -1,11 +1,13 @@
 {
   "identifier": "main",
-  "description": "Only the local main window can obtain its owned sidecar connection.",
+  "description": "Only the local main window can connect to its owned sidecar or use fixed signed updater commands.",
   "local": true,
   "windows": [
     "main"
   ],
   "permissions": [
-    "allow-backend-connection"
+    "allow-backend-connection",
+    "allow-check-update",
+    "allow-install-update"
   ]
 }

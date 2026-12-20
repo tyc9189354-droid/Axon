@@ -5,6 +5,7 @@ import { AgentPanel } from './components/agents/AgentPanel'
 import { useStudio } from './stores/studioStore'
 import { MODES, type RunMode } from './stores/threadModel.ts'
 import SSHOnboarding from './components/setup/SSHOnboarding.tsx'
+import UpdateControl from './components/setup/UpdateControl.tsx'
 
 const MODE_LABELS: Record<RunMode,string>={hybrid:'Hybrid',gemini_only:'Gemini only',local_only:'Local only'}
 const LABEL={connected:'Connected',disconnected:'Disconnected',connecting:'Connecting…',reconnecting:'Reconnecting…',error:'Connection unavailable'}
@@ -67,7 +68,7 @@ export default function App(){
       <button type="button" className="topbar-status status-button" onClick={()=>setConnectionVisible(!connectionVisible)} aria-expanded={!connected||connectionVisible}>
         <span className={`state-dot ${connected?'online':''}`}/>{LABEL[s.link]}
       </button>
-      <div className="mode-control">{isTauri()&&<SSHOnboarding connected={connected}/>}<label htmlFor="mode">Run mode</label><select id="mode" value={active.mode} disabled={active.modeLocked}
+      <div className="mode-control">{isTauri()&&<><SSHOnboarding connected={connected}/><UpdateControl/></>}<label htmlFor="mode">Run mode</label><select id="mode" value={active.mode} disabled={active.modeLocked}
         onChange={e=>s.setSessionMode(active.thread_id,e.target.value as RunMode)}>{MODES.map(m=><option key={m} value={m}>{MODE_LABELS[m]}</option>)}</select></div>
     </header>
     <div hidden={connected&&!connectionVisible}><ConnectionPanel/></div>
