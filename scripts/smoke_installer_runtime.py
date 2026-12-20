@@ -1,5 +1,6 @@
 """CI verifies staged/relocated backend readiness without installed Python/uv."""
 from pathlib import Path
+import argparse
 import json
 import os
 import secrets
@@ -12,7 +13,10 @@ import urllib.request
 STAGE = Path(__file__).resolve().parents[1] / "src-tauri" / "installer-runtime"
 
 def main():
-    manifest = json.loads((STAGE / "manifest.json").read_text(encoding="utf-8"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--runtime", type=Path, default=STAGE)
+    stage = parser.parse_args().runtime.resolve(strict=True)
+    manifest = json.loads((stage / "manifest.json").read_text(encoding="utf-8"))
     with tempfile.TemporaryDirectory(prefix="Axon user data ") as td:
         root = Path(td)
         token = secrets.token_hex(32)
@@ -21,8 +25,8 @@ def main():
             "PATH": "", "HOME": str(root), "LOCALAPPDATA": str(root),
             "USERPROFILE": str(root),
         }
-        p = subprocess.Popen([str(STAGE / manifest["python"]), "-I", "-B", "-u",
-                              str(STAGE / "bootstrap.py")], env=env, cwd=root,
+        p = subprocess.Popen([str(stage / manifest["python"]), "-I", "-B", "-u",
+                              str(stage / "bootstrap.py")], env=env, cwd=root,
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              stderr=subprocess.DEVNULL, text=True)
         try:
