@@ -10,6 +10,8 @@ Local command: `python3 scripts/check_governance.py` from repository root. It ch
 
 Candidate 0ee747f1ddcd3becf75a8e64b1ca3e715400729e passed all five [Phase 2 regression jobs](https://github.com/tyc9189354-droid/Axon/actions/runs/50570702037) and [governance CI](https://github.com/tyc9189354-droid/Axon/actions/runs/50570702014). Both backend platforms passed 86 tests and 158 subtests; frontend tests/build and Windows/macOS desktop static tests and cargo checks passed.
 
+Phase 3 initial candidate failed six macOS WebSocket teardown tests; the actual lifecycle was corrected (structured ASGI task cancellation; no tests skipped). Corrected candidate cbe348eb88fa800efcc3e761611270c95dbfe886 passed all six regression jobs and governance: [Phase 3 regression CI](https://github.com/tyc9189354-droid/Axon/actions/runs/50571809944) and [governance CI](https://github.com/tyc9189354-droid/Axon/actions/runs/50571809956). Linux, Windows and macOS each ran 174 backend tests and 158 subtests; macOS reported five PyMuPDF SWIG deprecation warnings, not failures. Frontend four tests/build and Windows/macOS desktop five static checks plus cargo check passed.
+
 Local commands are documented in [README.md](../README.md) and [DESKTOP.md](DESKTOP.md). No providers or paid models are called.
 
 ## Staged gates (extend as corresponding implementation lands)
