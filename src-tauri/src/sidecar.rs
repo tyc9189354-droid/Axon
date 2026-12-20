@@ -20,7 +20,7 @@ use std::{
 const START_TIMEOUT: Duration = Duration::from_secs(25);
 const STOP_TIMEOUT: Duration = Duration::from_secs(12);
 const STARTING: &str = "Backend starting.";
-const FAILED: &str = "Backend failed to start. Verify uv and the prepared backend.";
+const FAILED: &str = "Backend failed to start. Repair or reinstall Axon; developers can verify the prepared backend.";
 const STOPPED: &str = "Backend is stopped.";
 
 // Never derive Debug: connection data contains a sensitive session credential.
@@ -89,11 +89,51 @@ fn uv_executable() -> io::Result<PathBuf> {
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "uv not available"))
 }
 
-fn make_command(token: &str) -> io::Result<Command> {
-    let mut command = Command::new(uv_executable()?);
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RuntimeManifest {
+    format: u8,
+    python: PathBuf,
+}
+
+fn packaged_command(root: &Path, data: &Path) -> io::Result<Command> {
+    let root = root.canonicalize()?;
+    let manifest: RuntimeManifest = serde_json::from_slice(&std::fs::read(root.join("manifest.json"))?)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "invalid runtime manifest"))?;
+    if manifest.format != 1 || !manifest.python.starts_with("python")
+        || manifest.python.components().any(|part| !matches!(part, std::path::Component::Normal(_))) {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid runtime executable"));
+    }
+    let executable = root.join(&manifest.python).canonicalize()?;
+    let bootstrap = root.join("bootstrap.py").canonicalize()?;
+    if !executable.starts_with(&root) || !bootstrap.starts_with(&root)
+        || !executable.is_file() || !bootstrap.is_file() || !data.is_absolute() {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid runtime layout"));
+    }
+    std::fs::create_dir_all(data)?;
+    let mut command = Command::new(executable);
+    command.current_dir(data).args(["-I", "-B", "-u"]).arg(bootstrap)
+        .env("AXON_DESKTOP_DATA_DIR", data);
+    Ok(command)
+}
+
+fn make_command(token: &str, resources: &Path, data: &Path) -> io::Result<Command> {
+    let package = resources.join("installer-runtime");
+    let mut command = if package.exists() {
+        // A damaged bundle fails closed instead of falling back to arbitrary PATH.
+        packaged_command(&package, data)?
+    } else {
+        if !cfg!(debug_assertions) && (env::var_os("AXON_BACKEND_DIR").is_none()
+            || env::var_os("AXON_UV_PATH").is_none()) {
+            return Err(io::Error::new(io::ErrorKind::NotFound, "packaged runtime missing"));
+        }
+        let mut dev = Command::new(uv_executable()?);
+        dev.current_dir(backend_dir()?)
+            .args(["run", "--locked", "--no-sync", "python", "-m", "app.sidecar"])
+            .env_remove("AXON_DESKTOP_DATA_DIR");
+        dev
+    };
     command
-        .current_dir(backend_dir()?)
-        .args(["run", "--locked", "--no-sync", "python", "-m", "app.sidecar"])
         .env("SESSION_TOKEN", token)
         .env("PYTHONUTF8", "1")
         .env("PYTHONUNBUFFERED", "1")
@@ -189,9 +229,9 @@ impl Sidecar {
         Ok((owned, rx))
     }
 
-    fn start(stopping: &AtomicBool) -> Result<Self, &'static str> {
+    fn start(stopping: &AtomicBool, resources: &Path, data: &Path) -> Result<Self, &'static str> {
         let token = session_token()?;
-        let (mut owned, rx) = Self::spawn(make_command(&token).map_err(|_| FAILED)?)?;
+        let (mut owned, rx) = Self::spawn(make_command(&token, resources, data).map_err(|_| FAILED)?)?;
         let deadline = Instant::now() + START_TIMEOUT;
         let port = loop {
             if stopping.load(Ordering::Acquire) || Instant::now() >= deadline {
@@ -285,11 +325,11 @@ pub struct Backend {
 }
 
 impl Backend {
-    pub fn launch() -> Self {
+    pub fn launch(resources: PathBuf, data: PathBuf) -> Self {
         let shared = Arc::new(Shared { status: Mutex::new(Status::Starting), stopping: AtomicBool::new(false) });
         let worker_shared = Arc::clone(&shared);
         let worker = thread::spawn(move || {
-            let result = Sidecar::start(&worker_shared.stopping);
+            let result = Sidecar::start(&worker_shared.stopping, &resources, &data);
             if let Ok(mut status) = worker_shared.status.lock() {
                 // Stop may have run while startup was in progress.
                 *status = if worker_shared.stopping.load(Ordering::Acquire) {

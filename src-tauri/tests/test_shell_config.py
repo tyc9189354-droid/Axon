@@ -71,6 +71,17 @@ class ShellConfigTests(unittest.TestCase):
         self.assertIn('Stdio::null()', sidecar)
         self.assertIn('"UV_OFFLINE", "true"', sidecar)
 
+    def test_installer_configuration_and_runtime(self):
+        installer = json.loads((ROOT / "tauri.installer.conf.json").read_text())
+        self.assertTrue(installer["bundle"]["active"])
+        self.assertEqual(installer["bundle"]["resources"], {"installer-runtime/": "installer-runtime/"})
+        self.assertEqual(installer["bundle"]["windows"]["nsis"]["installMode"], "currentUser")
+        source = (ROOT / "src/sidecar.rs").read_text()
+        self.assertIn("packaged_command(&package, data)?", source)
+        self.assertIn("packaged runtime missing", source)
+        self.assertIn('env("AXON_DESKTOP_DATA_DIR", data)', source)
+        self.assertIn('args(["-I", "-B", "-u"])', source)
+
     def test_native_icons_present_with_valid_headers(self):
         self.assertEqual(self.conf["bundle"]["icon"], ["icons/icon.png", "icons/icon.ico"])
         png = (ROOT / "icons/icon.png").read_bytes()

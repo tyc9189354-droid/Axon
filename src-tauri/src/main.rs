@@ -32,7 +32,9 @@ fn backend_connection(window: WebviewWindow, backend: State<'_, sidecar::Backend
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
-            app.manage(sidecar::Backend::launch());
+            let resources = app.path().resource_dir()?;
+            let data = app.path().app_data_dir()?;
+            app.manage(sidecar::Backend::launch(resources, data));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![backend_connection])

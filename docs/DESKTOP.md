@@ -1,6 +1,6 @@
 # Desktop shell — AX-013 / AX-041
 
-Phase 4 implements a developer desktop host, not a signed or self-contained installer. It starts the prepared Python runtime through uv, supplies a session token to the local renderer, supervises the backend and stops on close. The bundle remains disabled.
+Phase 4 implements a developer desktop host, not a signed or self-contained installer. It starts the prepared Python runtime through uv, supplies a session token to the local renderer, supervises the backend and stops on close. The default developer bundle remains disabled; see [INSTALLER.md](INSTALLER.md) for the separate installer preview workflow.
 
 ## Prerequisites and launch
 

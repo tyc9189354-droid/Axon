@@ -36,3 +36,6 @@ models/
 .DS_Store
 Thumbs.db
 .idea/
+
+# Generated installer payload (CI artifact only)
+src-tauri/installer-runtime/

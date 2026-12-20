@@ -1,0 +1,19 @@
+# Desktop installation (proposed Phase 7)
+
+Axon must be installable without a terminal, Python, uv, Node or Rust on the user's machine. This is an installer preview implementation until native packaging and installed-device smoke tests pass. Do not describe developer builds or Actions source checks as downloadable installers.
+
+## Intended installer distribution
+
+- Windows x64: NSIS `.exe`, current-user installation without requiring an administrator for the app itself. A missing WebView2 dependency may require the installer to download Microsoft's runtime.
+- macOS Apple Silicon and Intel: separate architecture-specific `.dmg`, drag Axon to Applications.
+- No dependencies are downloaded at Axon startup. The native bundle includes a relocatable managed Python 3.12 distribution, the exact locked wheel dependencies and Axon backend. No development/optional media dependency or model weights are included.
+- A clean download does not need a shell. First launch starts the bundled loopback service and the SSH wizard. OpenSSH Client/Server installation and account/firewall authorization remain OS-guided; GitHub remains optional.
+- Runtime user workspace/state is outside the application bundle, under Tauri's per-user app data path. SSH identities use the existing dedicated app directory. Do not copy local user data, credentials, models or dev environments into the installer.
+- Model providers require their own setup; model weights, local inference server, optional media binaries, OS SSH server, signing certificates and notarization are not provisioned by the current preview.
+- Unsigned Windows/macOS preview packages may produce OS security warnings. A production release requires code signing and macOS notarization, clean-device install/uninstall tests, and a release policy. Do not instruct users to disable platform security.
+
+## Build and verification (maintainers only)
+
+The separate `desktop-installers.yml` CI builds actual native packages on three OS/architecture runners, prepares a portable Python runtime using uv's managed distribution, exports locked dependencies with hashes, installs binary wheels into the staged runtime, checks imports, and launches the staged backend from an unrelated directory with an empty PATH. It tests authenticated readiness, per-user database creation and shutdown without system Python. Only generated build artifacts are uploaded; no release is automatically published.
+
+For local maintainers on the selected native OS, use the same commands as the workflow. Use `tauri.installer.conf.json` to enable bundling only for the installer build; existing development commands remain supported. The preview gate is not a signed release or certification of installation on a clean user desktop.

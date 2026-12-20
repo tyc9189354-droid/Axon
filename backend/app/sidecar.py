@@ -13,6 +13,7 @@ import os
 import socket
 import sys
 import threading
+from pathlib import Path
 
 import uvicorn
 
@@ -35,7 +36,15 @@ async def serve() -> int:
     listener.listen(128)
     listener.setblocking(False)
     port = listener.getsockname()[1]
-    app = create_app(session_token=token, ssh_setup_root=desktop_ssh_root())
+    # The native packaged launcher owns this fixed per-user directory.
+    # Developer checkout launches retain their existing workspace behavior.
+    data_dir = os.environ.get("AXON_DESKTOP_DATA_DIR")
+    if data_dir is not None and not Path(data_dir).is_absolute():
+        listener.close()
+        return 2
+    data = Path(data_dir) if data_dir else None
+    app = create_app(session_token=token, ssh_setup_root=desktop_ssh_root(),
+                     **({"workspace_root": data / "workspace"} if data is not None else {}))
     config = uvicorn.Config(
         app,
         host="127.0.0.1",

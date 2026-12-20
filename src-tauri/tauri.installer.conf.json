@@ -1,0 +1,18 @@
+{
+  "bundle": {
+    "active": true,
+    "resources": {
+      "installer-runtime/": "installer-runtime/"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico",
+      "icons/icon.icns"
+    ]
+  }
+}

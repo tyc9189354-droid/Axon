@@ -25,6 +25,8 @@ Statuses: READY (dependencies done, unclaimed), TODO (not ready), ACTIVE (claime
 | AX-060 | 6 | REVIEW | Desktop/Backend | AX-041, AX-042 | Isolated SSH identities, optional GitHub, pinned remote profile and OS-managed server setup |
 | AX-061 | 6 | TODO | Frontend | AX-060 | First-run SSH onboarding, explicit actions and status |
 | AX-062 | 6 | TODO | Security/QA | AX-060, AX-061 | Actual local key, protected API, browser onboarding and cross-platform CI |
+| AX-070 | 7 | TODO | Desktop/Backend | AX-062 | Native Windows NSIS and macOS DMG with isolated portable runtime and user data |
+| AX-071 | 7 | TODO | Security/QA | AX-070 | Verify installers on target devices, signing/notarization and download/release gate |
 
 ## Handoff log template
 
@@ -104,3 +106,5 @@ Phase 6 SSH onboarding claim (owner request: all three modes, GitHub optional; r
 - AX-061 / frontend: agent/ax061-ssh-ui, exclusive src/. Prepare against agreed desktop API; integration after AX-060.
 - AX-062 / QA: agent/ax062-ssh-qa, exclusive SSH API and browser tests.
 - Lead: desktop-only REST wiring, audit, system settings handoff, CI and documentation.
+
+Phase 7 installer preparation: owner requests installation without terminal commands. Separate installer-prep worktree from SSH validation; acceptance remains blocked until AX-062 is done and the native packaging/install gates are verified. See [INSTALLER.md](INSTALLER.md).
