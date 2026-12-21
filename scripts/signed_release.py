@@ -49,7 +49,28 @@ def unique(root: Path, pattern: str) -> Path:
     paths = list(root.rglob(pattern))
     if len(paths) != 1 or not paths[0].is_file() or paths[0].is_symlink():
         raise ValueError(f"Expected exactly one candidate: {pattern}")
+    if paths[0].stat().st_size == 0:
+        raise ValueError(f"Empty candidate: {paths[0].name}")
     return paths[0]
+
+
+def require_signature(binary: Path) -> Path:
+    sig = binary.with_name(binary.name + ".sig")
+    if not sig.is_file() or sig.is_symlink() or not 0 < sig.stat().st_size <= 16384:
+        raise ValueError(f"Missing or invalid signature for {binary.name}")
+    return sig
+
+
+def check_packaged_bundle(root: Path, arch: str):
+    """Require the entire platform payload before CI can upload it."""
+    if arch == "windows-x64":
+        require_signature(unique(root / "nsis", "*.exe"))
+    elif arch == "macos-arm64":
+        unique(root / "dmg", "*.dmg")
+        require_signature(unique(root / "macos", "*.app.tar.gz"))
+    else:
+        raise ValueError(f"Unsupported signed candidate architecture: {arch}")
+    print(f"Complete signed artifact set present for {arch}; cryptographic verification still required.")
 
 
 def stage(source: Path, destination: Path, key: str, version: str):
@@ -66,7 +87,7 @@ def stage(source: Path, destination: Path, key: str, version: str):
     manifest = {"version": version, "platforms": {}}
     signatures = {}
     for platform, (binary, name) in candidates.items():
-        signature = binary.with_name(binary.name + ".sig")
+        signature = require_signature(binary)
         signatures[name] = verify_signature(binary, signature, key, version)
         manifest["platforms"][platform] = {"url": RELEASE + f"v{version}/{name}",
                                             "signature": signatures[name]}
@@ -88,7 +109,15 @@ def stage(source: Path, destination: Path, key: str, version: str):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("source", type=Path)
-    parser.add_argument("destination", type=Path)
+    parser.add_argument("destination", type=Path, nargs="?")
+    parser.add_argument("--check-bundle", choices=("windows-x64", "macos-arm64"))
     args = parser.parse_args()
-    version = json.loads((ROOT / "src-tauri/tauri.conf.json").read_text())["version"]
-    stage(args.source, args.destination, os.environ["AXON_UPDATER_PUBLIC_KEY"], version)
+    if args.check_bundle:
+        if args.destination is not None:
+            parser.error("destination is not used with --check-bundle")
+        check_packaged_bundle(args.source, args.check_bundle)
+    else:
+        if args.destination is None:
+            parser.error("destination is required when staging verified candidates")
+        version = json.loads((ROOT / "src-tauri/tauri.conf.json").read_text())["version"]
+        stage(args.source, args.destination, os.environ["AXON_UPDATER_PUBLIC_KEY"], version)

@@ -20,7 +20,7 @@ jobs:
             bundle: nsis
             arch: windows-x64
           - os: macos-15
-            bundle: dmg
+            bundle: 'app,dmg'
             arch: macos-arm64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -60,6 +60,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm run tauri -- build --config src-tauri/tauri.signed.generated.json --bundles ${{ matrix.bundle }}
+      - name: Require complete signed installer and updater artifacts
+        run: python scripts/signed_release.py src-tauri/target/release/bundle --check-bundle ${{ matrix.arch }}
       - name: Smoke-test payload installed by Windows setup
         if: runner.os == 'Windows'
         shell: pwsh

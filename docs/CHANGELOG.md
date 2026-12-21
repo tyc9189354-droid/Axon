@@ -4,6 +4,9 @@ Not a product release log until the application is runnable and verified.
 
 ## Unreleased — 2026-12-20
 
+### Fixed
+- Protected macOS signing now builds both app and dmg, generating the signed updater archive alongside the graphical installer. Required platform artifact checks run before upload; missing, empty or duplicate payloads fail closed.
+
 ### Added
 - Dependency security audit gates for frontend regression, desktop preview packages and protected signed builds; native installer checks also run on PRs, without publishing.
 - Update Vite to 7.3.8 and Tailwind CSS to 4.3.5, removing vulnerable transitive tar (local npm audit: zero findings).

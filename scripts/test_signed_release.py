@@ -7,10 +7,61 @@ import subprocess
 import tempfile
 import unittest
 
-from signed_release import stage, verify_signature
+from signed_release import check_packaged_bundle, stage, verify_signature
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ["node", str(ROOT / "node_modules/@tauri-apps/cli/tauri.js"), "signer"]
+
+
+class BundleLayoutTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+    def create(self, name, contents=b"nonempty fixture"):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(contents)
+        return path
+
+    def test_complete_macos_bundle(self):
+        self.create("dmg/Axon.dmg")
+        self.create("macos/Axon.app.tar.gz")
+        self.create("macos/Axon.app.tar.gz.sig")
+        check_packaged_bundle(self.root, "macos-arm64")
+
+    def test_reject_dmg_only_and_missing_or_empty_signature(self):
+        self.create("dmg/Axon.dmg")
+        with self.assertRaisesRegex(ValueError, "app.tar.gz"):
+            check_packaged_bundle(self.root, "macos-arm64")
+        self.create("macos/Axon.app.tar.gz")
+        with self.assertRaisesRegex(ValueError, "signature"):
+            check_packaged_bundle(self.root, "macos-arm64")
+        self.create("macos/Axon.app.tar.gz.sig", b"")
+        with self.assertRaisesRegex(ValueError, "signature"):
+            check_packaged_bundle(self.root, "macos-arm64")
+
+    def test_reject_missing_dmg_and_duplicate_archive(self):
+        self.create("macos/Axon.app.tar.gz")
+        self.create("macos/Axon.app.tar.gz.sig")
+        with self.assertRaisesRegex(ValueError, "dmg"):
+            check_packaged_bundle(self.root, "macos-arm64")
+        self.create("dmg/Axon.dmg")
+        self.create("macos/Other.app.tar.gz")
+        with self.assertRaisesRegex(ValueError, "exactly one"):
+            check_packaged_bundle(self.root, "macos-arm64")
+
+    def test_windows_requires_installer_and_adjacent_signature(self):
+        self.create("nsis/setup.exe", b"")
+        with self.assertRaisesRegex(ValueError, "Empty candidate"):
+            check_packaged_bundle(self.root, "windows-x64")
+        self.create("nsis/setup.exe")
+        self.create("nsis/other.exe.sig")
+        with self.assertRaisesRegex(ValueError, "signature"):
+            check_packaged_bundle(self.root, "windows-x64")
+        self.create("nsis/setup.exe.sig")
+        check_packaged_bundle(self.root, "windows-x64")
 
 
 class SignedReleaseTest(unittest.TestCase):
@@ -78,6 +129,10 @@ class SignedReleaseTest(unittest.TestCase):
         archive.write_bytes(b"tampered")
         rejected = self.root / "rejected"
         with self.assertRaises(subprocess.CalledProcessError):
+            stage(source, rejected, self.public, "0.1.1")
+        self.assertFalse(rejected.exists())
+        archive.unlink()
+        with self.assertRaisesRegex(ValueError, "app.tar.gz"):
             stage(source, rejected, self.public, "0.1.1")
         self.assertFalse(rejected.exists())
 
