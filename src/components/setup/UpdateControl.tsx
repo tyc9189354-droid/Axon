@@ -1,37 +1,128 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { useStudio } from '../../stores/studioStore'
+import { useTranslation } from '../../i18n'
 
-type Status = {enabled:boolean;version:string|null}
+type Status = {enabled:boolean;current_version:string;version:string|null}
+type Progress = {phase:'idle'|'downloading'|'verifying'|'installing'|'download_failed'|'install_failed';received:number;total:number|null}
+type Notice = ''|'check_failed'|'download_failed'|'install_failed'
 
-/** Only the trusted desktop main window mounts this. */
+/** Only the trusted desktop main window mounts this. Update network and
+ * cryptographic decisions remain in Rust; the renderer displays status and
+ * requests consent for the exact checked version. */
 export default function UpdateControl(){
-  const [update,setUpdate]=useState<Status|null>(null)
-  const [busy,setBusy]=useState(false)
-  const [notice,setNotice]=useState('')
+  const {t}=useTranslation()
+  const [status,setStatus]=useState<Status|null>(null)
+  const [checking,setChecking]=useState(false)
+  const [installing,setInstalling]=useState(false)
+  const [open,setOpen]=useState(false)
+  const [notice,setNotice]=useState<Notice>('')
+  const [progress,setProgress]=useState<Progress|null>(null)
+  const operation=useRef(false)
   const dialog=useRef<HTMLDialogElement>(null)
-  useEffect(()=>{
-    if(busy&&!dialog.current?.open)dialog.current?.showModal()
-    else if(!busy&&dialog.current?.open)dialog.current.close()
-  },[busy])
-  const active=useStudio(s=>Object.values(s.threads).some(t=>['running','awaiting_approval'].includes(t.status)))
-  useEffect(()=>{
-    let live=true
-    void invoke<Status>('check_update').then(value=>{if(live)setUpdate(value)}).catch(()=>{})
-    return()=>{live=false}
+  const active=useStudio(s=>Object.values(s.threads).some(thread=>['running','awaiting_approval'].includes(thread.status)))
+  const restartRequired=notice==='install_failed'
+  const check=useCallback(async ()=>{
+    if(operation.current)return
+    operation.current=true
+    setChecking(true)
+    setNotice('')
+    setStatus(previous=>previous?{...previous,version:null}:null)
+    try{setStatus(await invoke<Status>('check_update'))}
+    catch{setNotice('check_failed')}
+    finally{operation.current=false;setChecking(false)}
   },[])
+  useEffect(()=>{void check()},[check])
+  useEffect(()=>{
+    if(open&&!dialog.current?.open)dialog.current?.showModal()
+    else if(!open&&dialog.current?.open)dialog.current.close()
+  },[open])
+  useEffect(()=>{
+    if(!installing)return
+    let live=true
+    let timer:ReturnType<typeof setTimeout>|undefined
+    async function poll(){
+      try{
+        const value=await invoke<Progress>('update_progress')
+        if(live)setProgress(value)
+      }catch{/* A failed status read does not interrupt the native install. */}
+      if(live)timer=setTimeout(()=>void poll(),400)
+    }
+    void poll()
+    return()=>{live=false;clearTimeout(timer)}
+  },[installing])
   async function install(){
-    if(!update?.enabled||!update.version||busy||active)return
-    if(!window.confirm(`Install verified Axon ${update.version}? Axon will restart. Your saved workspace and SSH setup will be kept.`))return
-    setBusy(true);setNotice('')
-    try{await invoke('install_update',{version:update.version})}
-    catch{setNotice('Update failed. Restart Axon to retry; saved workspace is preserved.');setBusy(false)}
+    if(!status?.enabled||!status.version||operation.current||active||restartRequired)return
+    if(!window.confirm(t(
+      'Install verified Axon {version}? Axon will restart. Your saved workspace and SSH setup will be kept.',
+      {version:status.version},'安裝已驗證的 Axon {version}？Axon 將重新啟動，保留已儲存的工作區及 SSH 設定。'
+    )))return
+    // Re-read task state after the blocking consent dialog.
+    if(Object.values(useStudio.getState().threads).some(thread=>['running','awaiting_approval'].includes(thread.status)))return
+    operation.current=true
+    setInstalling(true);setNotice('');setProgress(null)
+    try{await invoke('install_update',{version:status.version})}
+    catch(error){
+      const requiresRestart=error==='Installation failed. Reopen Axon and try again.'||
+        error==='Restart Axon before trying another update.'
+      setNotice(requiresRestart?'install_failed':'download_failed')
+      // Pending native candidates are one-use; a retry needs a new check.
+      setStatus(previous=>previous?{...previous,version:null}:null)
+      operation.current=false
+      setInstalling(false)
+    }
   }
-  if(!update?.enabled||!update.version)return null
-  return <div className="update-control">
-    <button className="secondary-button" disabled={active||busy} onClick={()=>void install()}>{busy?'Updating…':`Update ${update.version}`}</button>
-    {active&&<small>Finish active tasks first.</small>}
-    {notice&&<small role="alert">{notice}</small>}
-    <dialog ref={dialog} onCancel={e=>e.preventDefault()}><p>Downloading and verifying Axon update. Please wait.</p><p>Axon will restart after installation.</p></dialog>
-  </div>
+  const close=()=>{if(!installing)setOpen(false)}
+  const percent=progress?.total&&progress.received<=progress.total
+    ?Math.min(100,Math.floor(progress.received/progress.total*100)):undefined
+  return <>
+    <button type="button" className="secondary-button" onClick={()=>setOpen(true)}>
+      {status?.version?t('Update {version}',{version:status.version},'更新 {version}'):t('Updates',undefined,'更新')}
+    </button>
+    <dialog className="ssh-dialog" ref={dialog} aria-label={t('Axon updates',undefined,'Axon 更新')}
+      onCancel={event=>{event.preventDefault();close()}}>
+      <header className="ssh-header">
+        <div><h1>{t('Axon updates',undefined,'Axon 更新')}</h1>
+          {status&&<p>{t('Installed version: {version}',{version:status.current_version},'已安裝版本：{version}')}</p>}
+        </div>
+        <button className="secondary-button" type="button" disabled={installing} onClick={close}>{t('Close',undefined,'關閉')}</button>
+      </header>
+      <div className="ssh-body" aria-live="polite">
+        <section className="ssh-section">
+          {checking&&<p>{t('Checking for updates…',undefined,'正在檢查更新…')}</p>}
+          {!checking&&status&&!status.enabled&&<p>{t('This is an unsigned preview. Download a signed Axon release manually when available.',undefined,'這是未簽署更新簽章的預覽版。正式簽章版本發布後，請手動下載安裝。')}</p>}
+          {!checking&&status?.enabled&&!notice&&!installing&&<p>{status.version
+            ?t('A new version is available: {version}',{version:status.version},'已有新版本：{version}')
+            :t('Axon is up to date.',undefined,'Axon 已是最新版本。')}</p>}
+          {active&&<p>{t('Finish active tasks first.',undefined,'請先完成進行中的任務。')}</p>}
+          {notice&&<p role="alert">{notice==='check_failed'
+            ?t('Cannot check for updates right now. Please retry.',undefined,'目前無法檢查更新，請重試。')
+            :notice==='install_failed'
+            ?t('Installation failed; the backend has been stopped. Reopen Axon before trying another update. Your data is stored separately.',undefined,'安裝失敗，後端已停止。請重新開啟 Axon 後再更新；使用者資料另行儲存。')
+            :t('Update download or verification failed. Check again to retry. Existing user data was not modified.',undefined,'更新下載或驗證失敗，請重新檢查後重試。既有使用者資料未被修改。')}</p>}
+          {installing&&<>
+            <p>{progress?.phase==='installing'
+              ?t('Installing the verified update. Axon will restart.',undefined,'正在安裝已驗證的更新，Axon 將重新啟動。')
+              :progress?.phase==='verifying'
+              ?t('Verifying the update signature…',undefined,'正在驗證更新簽章…')
+              :t('Downloading and verifying Axon update. Please wait.',undefined,'正在下載及驗證 Axon 更新，請稍候。')}</p>
+            <progress aria-label={t('Download progress',undefined,'下載進度')} max={100}
+              value={progress?.phase==='downloading'?percent:undefined}/>
+            {progress?.phase==='downloading'&&percent!==undefined&&<small> {percent}%</small>}
+          </>}
+        </section>
+      </div>
+      <footer className="ssh-footer">
+        <button className="secondary-button" type="button"
+          disabled={checking||installing||restartRequired||status?.enabled===false} onClick={()=>void check()}>
+          {t('Check for updates',undefined,'檢查更新')}
+        </button>
+        <button className="primary-button" type="button"
+          disabled={checking||installing||active||restartRequired||!status?.enabled||!status.version}
+          onClick={()=>void install()}>
+          {installing?t('Updating…',undefined,'更新中…'):t('Install update',undefined,'安裝更新')}
+        </button>
+      </footer>
+    </dialog>
+  </>
 }

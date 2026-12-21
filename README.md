@@ -10,6 +10,8 @@ Download a tested preview from [GitHub Releases](https://github.com/tyc9189354-d
 
 ## Start here
 
+- [Phase 13 desktop experience and acceptance](docs/PHASE13.md) — model settings, localization, updates and data preservation.
+
 - [Product specification v1.6](docs/spec.md) — authoritative requirements.
 - [Agent collaboration rules](AGENTS.md) — responsibilities, handoffs and integration.
 - [Architecture](docs/ARCHITECTURE.md) — target boundaries and dependencies.

@@ -2,6 +2,8 @@
 import base64
 import importlib.util
 import json
+import tempfile
+import shutil
 from pathlib import Path
 import unittest
 
@@ -21,6 +23,33 @@ class UpdateConfigTests(unittest.TestCase):
         raw = b"untrusted comment: minisign public key: test\n" + base64.b64encode(b"Ed" + bytes(40)) + b"\n"
         key = base64.b64encode(raw).decode()
         self.assertEqual(prepare.public_key(key), key)
+
+    def test_release_version_matches_manifests(self):
+        version = prepare.release_version()
+        self.assertEqual(version, json.loads((ROOT / "src-tauri/tauri.conf.json").read_text())["version"])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ("src-tauri/tauri.conf.json", "src-tauri/Cargo.toml", "package.json", "package-lock.json"):
+                target = root / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / name, target)
+            self.assertEqual(prepare.release_version(root), version)
+            package = root / "package.json"
+            value = json.loads(package.read_text())
+            value["version"] = "999.0.0"
+            package.write_text(json.dumps(value))
+            with self.assertRaisesRegex(ValueError, "versions must match"):
+                prepare.release_version(root)
+
+    def test_updater_progress_keeps_verification_and_shutdown_order(self):
+        source = (ROOT / "src-tauri/src/updater.rs").read_text()
+        self.assertIn("pub fn update_progress", source)
+        self.assertIn("!crate::local_main(&window) || !enabled()", source)
+        self.assertLess(source.index("candidate.download("), source.index("::sidecar::Backend>().stop()"))
+        self.assertLess(source.index("::sidecar::Backend>().stop()"), source.index("candidate.install(bytes)"))
+        self.assertIn("pending.phase(InstallPhase::DownloadFailed)", source)
+        self.assertIn("held.take()", source)
+        self.assertIn("pending.phase(InstallPhase::InstallFailed)", source)
 
     def test_unsigned_preview_has_no_updater_config(self):
         for config in ("tauri.conf.json", "tauri.installer.conf.json"):

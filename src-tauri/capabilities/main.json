@@ -8,6 +8,7 @@
   "permissions": [
     "allow-backend-connection",
     "allow-check-update",
-    "allow-install-update"
+    "allow-install-update",
+    "allow-update-progress"
   ]
 }

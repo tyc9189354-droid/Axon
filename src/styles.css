@@ -196,3 +196,15 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .ssh-notice { color:#96e6ba; font-size:12px; }
 .ssh-footer { border-top:1px solid var(--border); padding:14px 24px; display:flex; justify-content:space-between; align-items:center; gap:12px; }
 @media (max-width:600px) { .ssh-header,.ssh-footer { padding:12px; } .ssh-body { padding:0 12px 10px; } .ssh-host-fields { grid-template-columns:1fr; } .ssh-trigger { font-size:10px; } }
+
+/* The locale setting is independent from connection and run mode. */
+.topbar { height: auto; min-height: 62px; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 10px; padding-block: 8px; }
+.mode-control { flex-wrap: wrap; justify-content: flex-end; }
+.locale-control { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.locale-control select { padding: 7px 8px; border: 1px solid var(--border); background: #1e2430; border-radius: 7px; color: #e0e4ed; }
+@media (max-width: 800px) {
+  .topbar { grid-template-columns: minmax(0,1fr) auto; }
+  .mode-control { grid-column: 1 / -1; grid-row: 2; justify-self: start; justify-content: flex-start; }
+  .locale-control { grid-column: 2; grid-row: 1; }
+  .topbar-status { justify-self: start; grid-row: 3; }
+}

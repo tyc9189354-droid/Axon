@@ -1,3 +1,4 @@
+import { useTranslation } from "../../i18n/index.ts"
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { client } from '../../stores/studioStore.ts'
 import { cleanSSHAction, type SSHAction, type SSHAPI, type SSHStatus } from '../../api/ssh.ts'
@@ -9,18 +10,20 @@ const serverInstructions = {
 }
 
 function PublicKey({value, label}:{value:string;label:string}) {
+  const {t}=useTranslation()
   const [copied,setCopied]=useState('')
   async function copy() {
     try { await navigator.clipboard.writeText(value); setCopied('Public key copied.') }
     catch { setCopied('Clipboard unavailable. Select and copy the public key manually.') }
   }
   return <div className="ssh-public">
-    <label>{label}<textarea rows={2} readOnly value={value} onFocus={e=>e.target.select()} spellCheck={false}/></label>
-    <button type="button" className="secondary-button" onClick={()=>void copy()}>Copy {label.startsWith("GitHub")?label:label.toLowerCase()}</button>
-    {copied&&<small role="status">{copied}</small>}
+    <label>{t(label)}<textarea rows={2} readOnly value={value} onFocus={e=>e.target.select()} spellCheck={false}/></label>
+    <button type="button" className="secondary-button" onClick={()=>void copy()}>{t(label.startsWith("GitHub")?"Copy GitHub public key":"Copy remote public key")}</button>
+    {copied&&<small role="status">{t(copied)}</small>}
   </div>
 }
 function SSHConfig({status}:{status:SSHStatus}) {
+  const {t}=useTranslation()
   const [notice,setNotice]=useState('')
   const path=status.config_path
   if(!path)return null
@@ -30,25 +33,26 @@ function SSHConfig({status}:{status:SSHStatus}) {
     catch{setNotice('Clipboard unavailable. Select and copy the path manually.')}
   }
   return <section className="ssh-section">
-    <h2>Reuse this SSH configuration</h2>
-    <p>Axon created an isolated OpenSSH configuration. It does not alter global SSH or Git settings.</p>
-    <div className="ssh-public"><label>Axon SSH config path<input readOnly value={path} onFocus={e=>e.target.select()}/></label>
-      <button type="button" className="secondary-button" onClick={()=>void copyPath()}>Copy config path</button>
-      {notice&&<small role="status">{notice}</small>}
+    <h2>{t("Reuse this SSH configuration")}</h2>
+    <p>{t("Axon created an isolated OpenSSH configuration. It does not alter global SSH or Git settings.")}</p>
+    <div className="ssh-public"><label>{t("Axon SSH config path")}<input readOnly value={path} onFocus={e=>e.target.select()}/></label>
+      <button type="button" className="secondary-button" onClick={()=>void copyPath()}>{t("Copy config path")}</button>
+      {notice&&<small role="status">{t(notice)}</small>}
     </div>
-    <p>Replace CONFIG_PATH in the examples with the copied path, correctly quoted as a single argument for your shell. On PowerShell use single quotes and double any embedded single quote. On macOS use shell-safe path quoting.</p>
+    <p>{t("Replace CONFIG_PATH in the examples with the copied path, correctly quoted as a single argument for your shell. On PowerShell use single quotes and double any embedded single quote. On macOS use shell-safe path quoting.")}</p>
     <div className="ssh-saved">
       {status.remote_profile&&<code>ssh -F CONFIG_PATH axon-remote</code>}
       {status.github_public_key&&<>
         <code>ssh -F CONFIG_PATH -T axon-github</code>
-        <p>For Git, set GIT_SSH_COMMAND or repository-scoped core.sshCommand manually to ssh -F CONFIG_PATH (quote the path correctly). Use the remote alias git@axon-github:OWNER/REPO.git. Authentication requires registering the public key first.</p>
+        <p>{t("For Git, set GIT_SSH_COMMAND or repository-scoped core.sshCommand manually to ssh -F CONFIG_PATH (quote the path correctly). Use the remote alias git@axon-github:OWNER/REPO.git. Authentication requires registering the public key first.")}</p>
       </>}
     </div>
   </section>
 }
 function ServerState({status}:{status:SSHStatus['server_status']}) {
-  if(status==='ssh_listening')return <p className="ssh-indicator"><span className="state-dot online"/>SSH detected locally on port 22. External reachability and authentication are not verified.</p>
-  return <p className="ssh-indicator"><span className="state-dot"/>{status==='not_detected'?'No SSH banner detected locally on port 22.':'Local SSH server status is unknown.'} A different port or access policy may be in use.</p>
+  const {t}=useTranslation()
+  if(status==='ssh_listening')return <p className="ssh-indicator"><span className="state-dot online"/>{t("SSH detected locally on port 22. External reachability and authentication are not verified.")}</p>
+  return <p className="ssh-indicator"><span className="state-dot"/>{t(status==='not_detected'?'No SSH banner detected locally on port 22.':'Local SSH server status is unknown.')} {t('A different port or access policy may be in use.')}</p>
 }
 const actionText:Record<SSHAction['action'],string>={
   initialize:'Local remote identity initialized.', enable_github:'Separate GitHub identity generated.',
@@ -60,6 +64,7 @@ const actionText:Record<SSHAction['action'],string>={
 // The desktop app mounts this only when isTauri() is true. API injection is
 // useful for component tests; the browser entry point never enables the wizard.
 export default function SSHOnboarding({connected,api=client}:{connected:boolean;api?:SSHAPI}) {
+  const {t}=useTranslation()
   const [status,setStatus]=useState<SSHStatus|null>(null)
   const [show,setShow]=useState(false)
   const [busy,setBusy]=useState(false)
@@ -153,65 +158,65 @@ export default function SSHOnboarding({connected,api=client}:{connected:boolean;
   }
   const available=connected&&!!status?.client_available&&!busy
   return <>
-    <button type="button" ref={trigger} className="secondary-button ssh-trigger" onClick={()=>void refresh(true)} disabled={!connected||busy}>SSH setup</button>
-    {show&&connected&&<dialog ref={dialog} className="ssh-dialog" aria-label="SSH setup" onCancel={e=>{e.preventDefault();if(!busy)close()}}>
-      <header className="ssh-header"><div><h1>SSH setup</h1><p>Manage Axon’s connections and optional incoming access.</p></div>
-        <button type="button" className="secondary-button" onClick={close} disabled={busy}>Set up later</button>
+    <button type="button" ref={trigger} className="secondary-button ssh-trigger" onClick={()=>void refresh(true)} disabled={!connected||busy}>{t("SSH setup")}</button>
+    {show&&connected&&<dialog ref={dialog} className="ssh-dialog" aria-label={t("SSH setup")} onCancel={e=>{e.preventDefault();if(!busy)close()}}>
+      <header className="ssh-header"><div><h1>{t("SSH setup")}</h1><p>{t("Manage Axon’s connections and optional incoming access.")}</p></div>
+        <button type="button" className="secondary-button" onClick={close} disabled={busy}>{t("Set up later")}</button>
       </header>
       <div className="ssh-body" aria-busy={busy}>
-        {busy&&<p role="status" className="ssh-indicator"><span className="state-dot"/>Working on SSH setup…</p>}
-        {!status&&<button type="button" className="secondary-button" disabled={busy} onClick={()=>void refresh()}>Retry status</button>}
+        {busy&&<p role="status" className="ssh-indicator"><span className="state-dot"/>{t("Working on SSH setup…")}</p>}
+        {!status&&<button type="button" className="secondary-button" disabled={busy} onClick={()=>void refresh()}>{t("Retry status")}</button>}
         {status&&<>
           <section className="ssh-section">
-            <h2>Local identity</h2>
-            <p>Axon creates an app-specific Ed25519 identity for remote connections. The private key is stored locally without a passphrase in the OS-protected app directory for noninteractive use. Existing SSH files are unchanged.</p>
-            {!status.client_available&&<p className="notice" role="alert">OpenSSH Client / ssh-keygen is not available. Install the system client, then refresh.</p>}
-            {status.remote_public_key?<PublicKey value={status.remote_public_key} label="Remote public key"/>:<button className="secondary-button" disabled={!available} type="button" onClick={()=>void run({action:'initialize'})}>Initialize local identity</button>}
-            {!status.client_available&&<button type="button" className="secondary-button" disabled={busy} onClick={()=>void refresh()}>Refresh SSH status</button>}
+            <h2>{t("Local identity")}</h2>
+            <p>{t("Axon creates an app-specific Ed25519 identity for remote connections. The private key is stored locally without a passphrase in the OS-protected app directory for noninteractive use. Existing SSH files are unchanged.")}</p>
+            {!status.client_available&&<p className="notice" role="alert">{t("OpenSSH Client / ssh-keygen is not available. Install the system client, then refresh.")}</p>}
+            {status.remote_public_key?<PublicKey value={status.remote_public_key} label="Remote public key"/>:<button className="secondary-button" disabled={!available} type="button" onClick={()=>void run({action:'initialize'})}>{t("Initialize local identity")}</button>}
+            {!status.client_available&&<button type="button" className="secondary-button" disabled={busy} onClick={()=>void refresh()}>{t("Refresh SSH status")}</button>}
           </section>
           <section className="ssh-section">
-            <h2>GitHub <small>Optional</small></h2>
-            <p>Generate a separate identity only if you want to use GitHub. Add the public key to your own GitHub account, then explicitly test authentication. Axon will never upload the key or modify your existing Git configuration automatically.</p>
-            {!status.github_public_key?<button type="button" className="secondary-button" disabled={!available} onClick={()=>void run({action:'enable_github'})}>Generate GitHub key</button>:<>
+            <h2>GitHub <small>{t("Optional")}</small></h2>
+            <p>{t("Generate a separate identity only if you want to use GitHub. Add the public key to your own GitHub account, then explicitly test authentication. Axon will never upload the key or modify your existing Git configuration automatically.")}</p>
+            {!status.github_public_key?<button type="button" className="secondary-button" disabled={!available} onClick={()=>void run({action:'enable_github'})}>{t("Generate GitHub key")}</button>:<>
               <PublicKey value={status.github_public_key} label="GitHub public key"/>
               <div className="action-buttons">
-                <button type="button" className="secondary-button" disabled={busy} onClick={()=>void run({action:'open_github'})}>Open GitHub key settings</button>
-                <button type="button" className="secondary-button" disabled={!available} onClick={()=>void run({action:'test_github'})}>Test GitHub connection</button>
+                <button type="button" className="secondary-button" disabled={busy} onClick={()=>void run({action:'open_github'})}>{t("Open GitHub key settings")}</button>
+                <button type="button" className="secondary-button" disabled={!available} onClick={()=>void run({action:'test_github'})}>{t("Test GitHub connection")}</button>
               </div>
             </>}
           </section>
           <section className="ssh-section">
-            <h2>Remote host</h2>
-            <p>Give your remote administrator the Remote public key above. Obtain the remote server’s Ed25519 host key and SHA256 fingerprint from a trusted, independent source. Axon will not blindly trust an unknown server.</p>
+            <h2>{t("Remote host")}</h2>
+            <p>{t("Give your remote administrator the Remote public key above. Obtain the remote server’s Ed25519 host key and SHA256 fingerprint from a trusted, independent source. Axon will not blindly trust an unknown server.")}</p>
             <form onSubmit={saveRemote} className="ssh-form">
               <div className="ssh-host-fields">
-                <label>Remote host<input type="text" maxLength={253} required value={host} onChange={e=>setHost(e.target.value)} placeholder="server.example.com"/></label>
-                <label>Remote username<input type="text" maxLength={64} required value={user} onChange={e=>setUser(e.target.value)} placeholder="user"/></label>
-                <label>SSH port<input type="number" min={1} max={65535} required value={port} onChange={e=>setPort(e.target.value)}/></label>
+                <label>{t("Remote host")}<input type="text" maxLength={253} required value={host} onChange={e=>setHost(e.target.value)} placeholder="server.example.com"/></label>
+                <label>{t("Remote username")}<input type="text" maxLength={64} required value={user} onChange={e=>setUser(e.target.value)} placeholder="user"/></label>
+                <label>{t("SSH port")}<input type="number" min={1} max={65535} required value={port} onChange={e=>setPort(e.target.value)}/></label>
               </div>
-              <label>Server Ed25519 public key<textarea rows={2} maxLength={240} required value={hostKey} spellCheck={false} placeholder="ssh-ed25519 AAAA…" onChange={e=>setHostKey(e.target.value)}/></label>
-              <label>Verified SHA256 fingerprint<input type="text" required maxLength={51} spellCheck={false} placeholder="SHA256:…" value={fingerprint} onChange={e=>setFingerprint(e.target.value)}/></label>
-              <button className="secondary-button" type="submit" disabled={!available||!status.remote_public_key}>Save remote profile</button>
+              <label>{t("Server Ed25519 public key")}<textarea rows={2} maxLength={240} required value={hostKey} spellCheck={false} placeholder="ssh-ed25519 AAAA…" onChange={e=>setHostKey(e.target.value)}/></label>
+              <label>{t("Verified SHA256 fingerprint")}<input type="text" required maxLength={51} spellCheck={false} placeholder="SHA256:…" value={fingerprint} onChange={e=>setFingerprint(e.target.value)}/></label>
+              <button className="secondary-button" type="submit" disabled={!available||!status.remote_public_key}>{t("Save remote profile")}</button>
             </form>
-            {status.remote_profile&&<div className="ssh-saved"><strong>Saved connection</strong><code>{status.remote_profile.user}@{status.remote_profile.host}:{status.remote_profile.port}</code><code>{status.remote_profile.fingerprint}</code>
-              <button type="button" className="secondary-button" disabled={!available} onClick={()=>void run({action:'test_remote'})}>Test saved remote connection</button></div>}
+            {status.remote_profile&&<div className="ssh-saved"><strong>{t("Saved connection")}</strong><code>{status.remote_profile.user}@{status.remote_profile.host}:{status.remote_profile.port}</code><code>{status.remote_profile.fingerprint}</code>
+              <button type="button" className="secondary-button" disabled={!available} onClick={()=>void run({action:'test_remote'})}>{t("Test saved remote connection")}</button></div>}
           </section>
           <SSHConfig status={status}/>
           <section className="ssh-section">
-            <h2>Incoming SSH server <small>Optional</small></h2>
+            <h2>{t("Incoming SSH server")} <small>{t("Optional")}</small></h2>
             <ServerState status={status.server_status}/>
-            <p>{serverInstructions[status.platform]}</p>
-            <p>This requires your operating system's approval. Axon does not automatically grant remote login, elevate permissions, or open firewall ports.</p>
+            <p>{t(serverInstructions[status.platform])}</p>
+            <p>{t("This requires your operating system's approval. Axon does not automatically grant remote login, elevate permissions, or open firewall ports.")}</p>
             <div className="action-buttons">
-              <button type="button" className="secondary-button" disabled={busy||status.platform==='linux'} onClick={()=>void run({action:'open_server_settings'})}>Open system settings</button>
-              <button type="button" className="secondary-button" disabled={busy} onClick={()=>void refresh()}>Refresh server status</button>
+              <button type="button" className="secondary-button" disabled={busy||status.platform==='linux'} onClick={()=>void run({action:'open_server_settings'})}>{t("Open system settings")}</button>
+              <button type="button" className="secondary-button" disabled={busy} onClick={()=>void refresh()}>{t("Refresh server status")}</button>
             </div>
           </section>
         </>}
-        {notice&&<p className="ssh-notice" role="status">{notice}</p>}
-        {error&&<p className="notice" role="alert">{error}</p>}
+        {notice&&<p className="ssh-notice" role="status">{t(notice)}</p>}
+        {error&&<p className="notice" role="alert">{t(error)}</p>}
       </div>
-      <footer className="ssh-footer"><p>Finishing records your choices; it does not certify a connection. Optional steps can be configured later.</p><button type="button" className="primary-button" disabled={!status||busy} onClick={()=>void run({action:'finish'})}>Finish setup</button></footer>
+      <footer className="ssh-footer"><p>{t("Finishing records your choices; it does not certify a connection. Optional steps can be configured later.")}</p><button type="button" className="primary-button" disabled={!status||busy} onClick={()=>void run({action:'finish'})}>{t("Finish setup")}</button></footer>
     </dialog>}
   </>
 }

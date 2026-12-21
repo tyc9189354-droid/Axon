@@ -31,7 +31,11 @@ Statuses: READY (dependencies done, unclaimed), TODO (not ready), ACTIVE (claime
 | AX-090 | 9 | REVIEW | Desktop/Backend/Frontend | AX-062 | Desktop GitHub App device login and bounded user-approved file pull and atomic commit upload |
 | AX-100 | 10 | REVIEW | Lead/Backend/Frontend | AX-062 | Explicit GitHub skill, full-history managed Git, branches/conflicts, PR and Actions, approved local source repair |
 | AX-110 | 11 | DONE | Lead | AX-062 | Behavior-preserving module extraction, deterministic source dependency map, bounded navigation, stale-index CI gate |
-| AX-120 | 12 | REVIEW | Lead | AX-070 | Automatic per-main-SHA graphical preview release, exact checks, historical assets and replay protection |
+| AX-120 | 12 | DONE | Lead | AX-070 | Automatic per-main-SHA graphical preview release, exact checks, historical assets and replay protection |
+| AX-130 | 13 | REVIEW | Desktop | AX-070 | Signed updater interface and lifecycle safety, progress and version/status; real upgrade remains a separate gate |
+| AX-131 | 13 | REVIEW | Frontend | AX-040 | Traditional Chinese/English, system preference and persistent manual switch |
+| AX-132 | 13 | REVIEW | Backend | AX-020, AX-062 | Authenticated graphical model settings, protected credentials, explicit trusted endpoint check |
+| AX-133 | 13 | REVIEW | Security/QA | AX-070 | Installer data-preservation and upgrade acceptance harness, independent verification |
 
 ## Handoff log template
 
@@ -143,3 +147,7 @@ AX-080 / AX-120 follow-up (baseline 79427a37afb2f8de77d16ba670c6c9e5258faf23; le
 AX-080 signed packaging follow-up (baseline main b49b5abb35c1d0f21fcd37dcef131760ec0082a8; Lead/Desktop/Security, single session; fix/signed-macos-artifacts; workflow, release staging script, static/ephemeral tests, docs and source map; REVIEW): production run 50756446047 built signed Windows NSIS and macOS DMG, but the macOS bundler warned that no updater-enabled target was selected. Build both app and dmg; require the complete artifact set before upload; preserve independent signature/version verification and protected main-only environment. Local desktop static tests 24/24, artifact layout tests 4/4, and map tests 4/4 passed. Remote PR validation, fresh protected real-key signing run and actual installed version-to-version upgrade remain acceptance gates; AX-080 remains open.
 
 AX-080 verification follow-up: PR signature run 50760423260 passed four layout tests, but Ubuntu 26.04's unrelated Microsoft package feed returned HTTP 403. The combined apt command skipped minisign installation while npm succeeded. Pin the signature, protected verifier, and FFmpeg installation jobs to Ubuntu 24.04 LTS; use its signed Ubuntu archive only with strict update errors and explicit minisign presence. Local desktop static tests 25/25 passed; remote checks must rerun on the corrected SHA. No signature checks relaxed.
+
+Phase 13 claim: remote main 21b6889192432d52b0ecfb1f12a80cf55b32fc66; exact reconstructed tree 243a1a16e962c264e5dd214ff09974c468dfe350. Four parallel worktrees: agent/AX-130 Desktop updater and its control; agent/AX-131 frontend i18n; agent/AX-132 desktop model settings backend; agent/AX-133 independent installer/upgrade QA. Lead owns integration, model settings UI, shared CI/docs/index. Phase 12 latest verified preview publication [50767389042](https://github.com/tyc9189354-droid/Axon/actions/runs/50767389042) and protected signed candidate [50767516988](https://github.com/tyc9189354-droid/Axon/actions/runs/50767516988) passed; actual installed cross-version upgrade and publisher-signed stable release remain open.
+
+Phase 13 local integration: four agent deliveries integrated into one candidate. Local backend/SSH/GitHub regression: 256 passed, one platform-specific skip, 158 subtests. Frontend: 29 tests and production build; Chromium: 9 real browser tests; desktop static: 27 tests; file-map and persistence harness: 4 and 5 tests respectively. Remote exact-tree platform validation is required before main. Native OS vault round-trip, stable signed installed upgrade and real provider/GitHub credentials remain separate acceptance gates.

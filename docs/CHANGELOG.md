@@ -5,10 +5,13 @@ Not a product release log until the application is runnable and verified.
 ## Unreleased — 2026-12-20
 
 ### Fixed
+- Guard updater retry and installer lifecycle; validate release asset origin and platform, show transfer progress and current native version.
 - Pin package installation jobs to Ubuntu 24.04 LTS; use the signed Ubuntu archive for Minisign/FFmpeg and fail immediately on package installation failure.
 - Protected macOS signing now builds both app and dmg, generating the signed updater archive alongside the graphical installer. Required platform artifact checks run before upload; missing, empty or duplicate payloads fail closed.
 
 ### Added
+- Phase 13 English and Traditional Chinese desktop UI with persisted locale, native OS credential-backed graphical model configuration and fixed-loopback detection.
+- Repeat installed runtime smoke launches to check workspace, checkpoint, artifact, audit and SSH identity preservation; optional trusted older-runtime compatibility fixture.
 - Dependency security audit gates for frontend regression, desktop preview packages and protected signed builds; native installer checks also run on PRs, without publishing.
 - Update Vite to 7.3.8 and Tailwind CSS to 4.3.5, removing vulnerable transitive tar (local npm audit: zero findings).
 - Automatic per-main-push Windows/macOS graphical preview releases with SHA-derived immutable tags, exact-commit CI gate, independent concurrent releases and preserved history.

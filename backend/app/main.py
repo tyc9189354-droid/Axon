@@ -17,6 +17,7 @@ from app.api.transport import Transport, QueryRedactor, install_routes
 from app.config import ModelRouter, build_model_router
 from app.memory.audit import AuditStore
 from app.security import ALLOWED_CORS_ORIGINS, verify_session_token
+from app.settings.models import ModelSettingsManager
 from app.skills.registry import SkillRegistry
 
 _DEFAULT_WORKSPACE = Path(__file__).resolve().parents[2] / "workspace"
@@ -37,7 +38,11 @@ def create_app(
     workspace_root: str | Path | None = None,
     session_token: str | None = None,
     ssh_setup_root: Path | None = None,
+    model_settings: ModelSettingsManager | None = None,
 ) -> FastAPI:
+    if model_settings is not None and ssh_setup_root is None:
+        raise ValueError("Model settings are desktop-only.")
+
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         # Construct all graph/checkpoint resources here, never on import.
@@ -53,7 +58,9 @@ def create_app(
         # DEV_MODE uses the same authentication as normal local development:
         # supply a SESSION_TOKEN manually when Tauri is not running.
         application.state.session_token = session_token if session_token is not None else os.environ.get("SESSION_TOKEN")
-        effective_router = router if router is not None else build_model_router()
+        desktop_settings = await model_settings.start() if model_settings is not None else None
+        effective_router = router if router is not None else build_model_router(desktop_settings)
+        application.state.desktop_gemini_configured = bool(desktop_settings and desktop_settings.gemini_api_key)
         effective_registry = registry if registry is not None else SkillRegistry(github_enabled=ssh_setup_root is not None)
         async with aiosqlite.connect(database, timeout=5) as checkpoint_connection:
             await _configure_sqlite(checkpoint_connection)
@@ -65,6 +72,8 @@ def create_app(
                 await audit.setup()
                 if ssh_setup_root is not None:
                     application.state.ssh_audit = audit
+                if model_settings is not None:
+                    application.state.model_settings_audit = audit
                 graph_service = GraphService(
                     build_graph(effective_router, effective_registry, audit, checkpointer, root, getattr(application.state, 'github_sync', None)),
                     effective_registry, audit, root,
@@ -122,7 +131,8 @@ def create_app(
                 "runtime_ready": bool(active and verify_session_token(application.state.session_token, application.state.session_token)),
                 "core_graph_ready": bool(getattr(application.state, "core_graph_ready", False)),
                 "phase": "transport",
-                "gemini_configured": bool(os.environ.get("GEMINI_API_KEY")),
+                "gemini_configured": (active and application.state.desktop_gemini_configured
+                                      if model_settings is not None else bool(os.environ.get("GEMINI_API_KEY"))),
                 "local_llm": availability.get("local_llm", "not_checked"),
                 "fastembed": "available" if find_spec("fastembed") else "not_installed",
                 "skills": skills,
@@ -137,6 +147,9 @@ def create_app(
         install_ssh_routes(application, ssh_setup_root)
         from app.api.github_sync import install_github_routes
         install_github_routes(application, Path(workspace_root or _DEFAULT_WORKSPACE).resolve())
+    if model_settings is not None:
+        from app.api.model_settings import install_model_settings_routes
+        install_model_settings_routes(application, model_settings)
     return application
 
 

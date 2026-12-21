@@ -1,3 +1,4 @@
+import { useTranslation } from "../../i18n/index.ts"
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { safePath, type PendingAction, type Skill } from '../../api/protocol.ts'
 import type { LinkStatus } from '../../api/client.ts'
@@ -15,6 +16,7 @@ type Props = { thread: LiveThread; link: LinkStatus; skills: Skill[]; onSubmit: 
   onDecide:(action:PendingAction,decision:'approve'|'reject')=>boolean; onCancel:()=>boolean }
 
 export function Chat({thread,link,skills,onSubmit,onDecide,onCancel}: Props) {
+  const {t}=useTranslation()
   const [draft,setDraft]=useState('')
   const [attachments,setAttachments]=useState('')
   const [notice,setNotice]=useState('')
@@ -39,24 +41,24 @@ export function Chat({thread,link,skills,onSubmit,onDecide,onCancel}: Props) {
     else setNotice('Approval is no longer valid on this connection. Reconnect to restore the pending action.')
   }
   return (
-    <section className="chat-column" aria-label="Conversation">
+    <section className="chat-column" aria-label={t("Conversation")}>
       <header className="conversation-header">
-        <span className="eyebrow">Workspace / Session</span>
-        <h1>{thread.title}</h1>
-        <div className="thread-meta"><code>{thread.thread_id}</code><span>{thread.status.replaceAll('_',' ')}</span></div>
+        <span className="eyebrow">{t("Workspace / Session")}</span>
+        <h1>{thread.title==='New session'&&!thread.messages.length?t(thread.title):thread.title}</h1>
+        <div className="thread-meta"><code>{thread.thread_id}</code><span>{t(thread.status.replaceAll('_',' '))}</span></div>
       </header>
       <div className="chat-body">
         {thread.messages.length===0 && !thread.stream ? (
           <div className="empty-state">
             <div className="studio-emblem" aria-hidden="true"><i/><i/><i/></div>
-            <h2>What are we working on?</h2>
-            <p>{online?'Plan, read and build with your connected local backend.':'Connect the local backend to start a conversation. No request has been sent.'}</p>
-            <div className="examples">{EXAMPLES.map(({name,prompt})=><button type="button" key={name} onClick={()=>setDraft(prompt)}><span>{name}</span><span aria-hidden="true">↗</span></button>)}</div>
+            <h2>{t("What are we working on?")}</h2>
+            <p>{t(online?'Plan, read and build with your connected local backend.':'Connect the local backend to start a conversation. No request has been sent.')}</p>
+            <div className="examples">{EXAMPLES.map(({name,prompt})=><button type="button" key={name} onClick={()=>setDraft(t(prompt))}><span>{t(name)}</span><span aria-hidden="true">↗</span></button>)}</div>
           </div>
         ) : (
           <div className="message-list" aria-live="polite">
             {thread.messages.map(message=><article className={`message message-${message.role}`} key={message.id}>
-              <div className="message-meta"><span className="avatar" aria-hidden="true">{message.role==='user'?'Y':'A'}</span><strong>{message.role==='user'?'You':message.role==='system'?'System':'Axon'}</strong></div>
+              <div className="message-meta"><span className="avatar" aria-hidden="true">{message.role==='user'?'Y':'A'}</span><strong>{t(message.role==='user'?'You':message.role==='system'?'System':'Axon')}</strong></div>
               <p>{message.text}</p>
             </article>)}
             {thread.stream && <article className="message message-assistant"><strong>Axon</strong><p>{thread.stream}</p></article>}
@@ -64,36 +66,36 @@ export function Chat({thread,link,skills,onSubmit,onDecide,onCancel}: Props) {
           </div>
         )}
       </div>
-      {thread.pending && <section className="approval-panel" aria-label="Pending action">
-        <h2>Action requires approval</h2>
-        {thread.pending.kind==='media_cloud_generation'?<p>Paid cloud media generation may incur charges and sends the exact prompt below to the configured cloud provider. Approve only if you consent to both.</p>:<p>Review the exact backend-proposed action before approving. This includes the target and proposed content.</p>}
-        {thread.pending.kind==='github_operation'&&<p>GitHub operations may change the local workspace or remote repository. Rerunning Actions can consume your GitHub Actions allowance. Review the repo, branch, operation and exact changes.</p>}
+      {thread.pending && <section className="approval-panel" aria-label={t("Pending action")}>
+        <h2>{t("Action requires approval")}</h2>
+        {thread.pending.kind==='media_cloud_generation'?<p>{t("Paid cloud media generation may incur charges and sends the exact prompt below to the configured cloud provider. Approve only if you consent to both.")}</p>:<p>{t("Review the exact backend-proposed action before approving. This includes the target and proposed content.")}</p>}
+        {thread.pending.kind==='github_operation'&&<p>{t("GitHub operations may change the local workspace or remote repository. Rerunning Actions can consume your GitHub Actions allowance. Review the repo, branch, operation and exact changes.")}</p>}
         <pre>{JSON.stringify(thread.pending,null,2)}</pre>
         <PendingDiff key={thread.pending.action_id} action={thread.pending} connected={online}/>
-        {!thread.approvalReady && <p role="status">Waiting for the backend to offer this action on the current connection. Reconnect if needed.</p>}
+        {!thread.approvalReady && <p role="status">{t("Waiting for the backend to offer this action on the current connection. Reconnect if needed.")}</p>}
         <div className="action-buttons">
-          <button type="button" className="secondary-button" disabled={!online||!thread.approvalReady} onClick={()=>decide(thread.pending!,'reject')}>Reject action</button>
-          <button type="button" className="primary-button" disabled={!online||!thread.approvalReady} onClick={()=>decide(thread.pending!,'approve')}>Approve action</button>
+          <button type="button" className="secondary-button" disabled={!online||!thread.approvalReady} onClick={()=>decide(thread.pending!,'reject')}>{t("Reject action")}</button>
+          <button type="button" className="primary-button" disabled={!online||!thread.approvalReady} onClick={()=>decide(thread.pending!,'approve')}>{t("Approve action")}</button>
         </div>
       </section>}
-      {thread.error && <p role="alert" className="notice">{thread.error}</p>}
-      {notice && <p role="status" className="notice">{notice}</p>}
+      {thread.error && <p role="alert" className="notice">{t(thread.error)}</p>}
+      {notice && <p role="status" className="notice">{t(notice)}</p>}
       <form className="composer" onSubmit={submit}>
-        <label className="sr-only" htmlFor="prompt">Describe a task</label>
-        <textarea id="prompt" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Describe a task…" rows={3} maxLength={8000}/>
-        {skills.some(s=>s.id==='media'&&s.dependencies_ready)&&<p className="conversation-note">{thread.active_skills.includes('media')?'Media is enabled for this session; turn it off in On-demand skills to return to ordinary tasks.':'Use /media followed by a prompt, or enable Media in On-demand skills.'}</p>}
-        {skills.some(s=>s.id==='github'&&s.dependencies_ready)&&<p className="conversation-note">Connect in GitHub, then use /github with a repository and task. Review each operation; turn GitHub off in On-demand skills for ordinary chat.</p>}
-        <label htmlFor="attachments" className="attachment-label">Document attachment paths (optional)</label>
+        <label className="sr-only" htmlFor="prompt">{t("Describe a task")}</label>
+        <textarea id="prompt" value={draft} onChange={e=>setDraft(e.target.value)} placeholder={t("Describe a task…")} rows={3} maxLength={8000}/>
+        {skills.some(s=>s.id==='media'&&s.dependencies_ready)&&<p className="conversation-note">{t(thread.active_skills.includes('media')?'Media is enabled for this session; turn it off in On-demand skills to return to ordinary tasks.':'Use /media followed by a prompt, or enable Media in On-demand skills.')}</p>}
+        {skills.some(s=>s.id==='github'&&s.dependencies_ready)&&<p className="conversation-note">{t("Connect in GitHub, then use /github with a repository and task. Review each operation; turn GitHub off in On-demand skills for ordinary chat.")}</p>}
+        <label htmlFor="attachments" className="attachment-label">{t("Document attachment paths (optional)")}</label>
         <textarea id="attachments" className="attachment-input" value={attachments} onChange={e=>setAttachments(e.target.value)} rows={1} maxLength={4100} placeholder="documents/notes.pdf" />
         <div className="composer-footer">
-          <span>{thread.mode==='local_only'?'Local only · no cloud calls':'Cloud-capable mode · explicit authorization'}</span>
+          <span>{t(thread.mode==='local_only'?'Local only · no cloud calls':'Cloud-capable mode · explicit authorization')}</span>
           <div className="action-buttons">
-            {busy && <button className="secondary-button" type="button" disabled={!online||cancelSent} onClick={()=>{if(onCancel()){setCancelSent(true);setNotice('Cancellation requested. Waiting for confirmation.')}}}>Cancel run</button>}
-            <button className="primary-button" type="submit" disabled={!online||busy||!draft.trim()}>Send</button>
+            {busy && <button className="secondary-button" type="button" disabled={!online||cancelSent} onClick={()=>{if(onCancel()){setCancelSent(true);setNotice('Cancellation requested. Waiting for confirmation.')}}}>{t("Cancel run")}</button>}
+            <button className="primary-button" type="submit" disabled={!online||busy||!draft.trim()}>{t("Send")}</button>
           </div>
         </div>
       </form>
-      <p className="conversation-note">Files are referenced by workspace-relative paths. Session credentials remain in memory.</p>
+      <p className="conversation-note">{t("Files are referenced by workspace-relative paths. Session credentials remain in memory.")}</p>
     </section>
   )
 }

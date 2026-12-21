@@ -1,3 +1,4 @@
+import { useTranslation } from "../../../i18n/index.ts"
 import {useEffect, useRef, useState} from 'react'
 import {client} from '../../../stores/studioStore.ts'
 import type {Artifact} from '../../../api/protocol.ts'
@@ -7,6 +8,7 @@ type Preview = {artifact: Artifact; kind:'image'|'video'|'audio'; url:string}
 const filename=(path:string)=>path.split('/').at(-1) || 'Media artifact'
 
 export default function MediaGallery({artifacts,connected}:{artifacts:Artifact[];connected:boolean}) {
+  const {t}=useTranslation()
   const [preview,setPreview]=useState<Preview|null>(null)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
@@ -58,22 +60,22 @@ export default function MediaGallery({artifacts,connected}:{artifacts:Artifact[]
     }
   }
   function playbackError(){close();setError('This media is not supported by the local player. You can still download it.')}
-  return <section className="media-gallery" aria-label="Media gallery">
-    <h4>Media gallery</h4>
+  return <section className="media-gallery" aria-label={t("Media gallery")}>
+    <h4>{t("Media gallery")}</h4>
     {artifacts.map(a=><div className="artifact-row media-card" key={a.rel_path}>
       <strong>{filename(a.rel_path)}</strong><small>{a.description}</small><small>{a.rel_path}</small>
       <div className="action-buttons">
-        <button className="secondary-button" type="button" disabled={!connected||busy} onClick={()=>void open(a,false)}>Preview media</button>
-        <button className="secondary-button" type="button" disabled={!connected||busy} onClick={()=>void open(a,true)}>Download</button>
+        <button className="secondary-button" type="button" disabled={!connected||busy} onClick={()=>void open(a,false)}>{t("Preview media")}</button>
+        <button className="secondary-button" type="button" disabled={!connected||busy} onClick={()=>void open(a,true)}>{t("Download")}</button>
       </div>
     </div>)}
-    {error&&<p role="alert" className="notice">{error}</p>}
-    {preview&&connected&&<div className="media-preview" aria-label="Media preview" role="region">
-      <header><strong>{filename(preview.artifact.rel_path)}</strong><button type="button" className="secondary-button" onClick={close}>Close media</button></header>
+    {error&&<p role="alert" className="notice">{t(error)}</p>}
+    {preview&&connected&&<div className="media-preview" aria-label={t("Media preview")} role="region">
+      <header><strong>{filename(preview.artifact.rel_path)}</strong><button type="button" className="secondary-button" onClick={close}>{t("Close media")}</button></header>
       {preview.kind==='image'?<img src={preview.url} alt={preview.artifact.description||filename(preview.artifact.rel_path)} onError={playbackError}/>:preview.kind==='video'?
         <video src={preview.url} controls preload="metadata" aria-label={filename(preview.artifact.rel_path)} onError={playbackError}/>:
         <audio src={preview.url} controls preload="metadata" aria-label={filename(preview.artifact.rel_path)} onError={playbackError}/>}
     </div>}
-    <p className="panel-description">Preview is loaded locally on request. No session credentials are placed in media URLs.</p>
+    <p className="panel-description">{t("Preview is loaded locally on request. No session credentials are placed in media URLs.")}</p>
   </section>
 }

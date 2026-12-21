@@ -2,7 +2,7 @@ name: Axon desktop installers
 
 on:
   push:
-    branches: [main, installer-validation, release-validation, release-auto-validation]
+    branches: [main, installer-validation, release-validation, release-auto-validation, phase13-validation]
   pull_request:
     branches: [main]
   workflow_dispatch:

@@ -1,3 +1,4 @@
+import { getModelSettings, saveModelSettings, detectLocalServices, type ModelSettingsChange } from './modelSettings.ts'
 import { connection, isThreadId, parseEvent, parseSkills, parseSnapshot, safePath, pending, type PendingAction, type Skill, type Snapshot, type ServerEvent } from './protocol.ts'
 import type { GitHubAction } from './github.ts'
 import { sshRequest, githubRequest, fileRequest, type RequestContext } from './nativeRequests.ts'
@@ -238,6 +239,9 @@ export class LocalClient {
     const raw = await sshRequest(this.requestContext(),action,signal)
     return isSSHResultAction(action) ? parseSSHResult(raw) : parseSSHStatus(raw)
   }
+  modelSettings(signal?: AbortSignal) { return getModelSettings(this.requestContext(), signal) }
+  saveModelSettings(change: ModelSettingsChange, signal?: AbortSignal) { return saveModelSettings(this.requestContext(), change, signal) }
+  detectLocalServices(signal?: AbortSignal) { return detectLocalServices(this.requestContext(), signal) }
   async githubAction(action: GitHubAction): Promise<unknown> {
     return githubRequest(this.requestContext(),action)
   }

@@ -2,7 +2,7 @@ name: Axon updater signature verification
 
 on:
   push:
-    branches: [main, updater-signing-validation, release-auto-validation]
+    branches: [main, updater-signing-validation, release-auto-validation, phase13-validation]
   pull_request:
     branches: [main]
   workflow_dispatch:

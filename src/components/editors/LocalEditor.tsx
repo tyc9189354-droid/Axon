@@ -1,3 +1,4 @@
+import { useTranslation } from "../../i18n/index.ts"
 // Local-only Monaco assets; no CDN loader or external workers.
 import { useEffect, useRef } from 'react'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api'
@@ -6,6 +7,7 @@ import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker'
 self.MonacoEnvironment={getWorker:()=>new EditorWorker()}
 
 export default function LocalEditor({text,original}:{text:string;original?:string}) {
+  const {t}=useTranslation()
   const host=useRef<HTMLDivElement>(null)
   useEffect(()=>{
     if(!host.current)return
@@ -22,5 +24,5 @@ export default function LocalEditor({text,original}:{text:string;original?:strin
     const instance=monaco.editor.create(host.current,{...options,model})
     return ()=>{instance.dispose();model.dispose()}
   },[text,original])
-  return <div ref={host} className="monaco-host" aria-label={original!==undefined?'Read-only proposed diff':'Read-only file editor'}/>
+  return <div ref={host} className="monaco-host" aria-label={t(original!==undefined?'Read-only proposed diff':'Read-only file editor')}/>
 }

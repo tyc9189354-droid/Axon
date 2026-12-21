@@ -16,7 +16,7 @@ import httpx
 def test_sidecar_binds_loopback_and_parent_eof_stops(tmp_path):
     # Override workspace safely for the subprocess without touching repository
     # data. Invoke the module with an isolated app factory via temporary script.
-    env = dict(os.environ, SESSION_TOKEN=secrets.token_urlsafe(32), PYTHONUTF8="1")
+    env = dict(os.environ, SESSION_TOKEN=secrets.token_urlsafe(32), PYTHONUTF8="1", AXON_DISABLE_MODEL_SETTINGS="1")
     backend = Path(__file__).resolve().parents[1]
     script = (
         "from pathlib import Path; import app.sidecar as sidecar; "

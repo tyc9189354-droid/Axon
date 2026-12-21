@@ -27,17 +27,18 @@ flowchart LR
 
 ## Open only the relevant scope
 
-Indexed **146 files**, **257 direct/declared relationships**. Full machine-readable [graph](code-map.json).
+Indexed **160 files**, **300 direct/declared relationships**. Full machine-readable [graph](code-map.json).
 
 | Scope | Files |
 | --- | ---: |
 | `backend/agents` | 10 |
-| `backend/api` | 7 |
+| `backend/api` | 8 |
 | `backend/entry` | 5 |
 | `backend/github` | 5 |
 | `backend/memory` | 2 |
 | `backend/models` | 3 |
 | `backend/security` | 4 |
+| `backend/settings` | 3 |
 | `backend/skills` | 2 |
 | `backend/skills/github` | 5 |
 | `backend/skills/media` | 4 |
@@ -46,25 +47,26 @@ Indexed **146 files**, **257 direct/declared relationships**. Full machine-reada
 | `ci` | 5 |
 | `configuration` | 9 |
 | `desktop/runtime` | 5 |
-| `frontend/api` | 5 |
+| `frontend/api` | 6 |
 | `frontend/components/agents` | 1 |
 | `frontend/components/chat` | 1 |
 | `frontend/components/editors` | 2 |
-| `frontend/components/setup` | 3 |
+| `frontend/components/setup` | 4 |
 | `frontend/components/skills` | 2 |
 | `frontend/entry` | 3 |
+| `frontend/i18n` | 3 |
 | `frontend/stores` | 4 |
 | `qa/desktop` | 4 |
 | `qa/e2e` | 3 |
-| `qa/frontend` | 5 |
+| `qa/frontend` | 7 |
 | `qa/github_e2e` | 2 |
 | `qa/github_tests` | 5 |
 | `qa/media_e2e` | 2 |
 | `qa/media_tests` | 2 |
-| `qa/ssh_e2e` | 2 |
+| `qa/ssh_e2e` | 3 |
 | `qa/ssh_tests` | 2 |
-| `qa/tests` | 12 |
-| `tooling` | 12 |
+| `qa/tests` | 13 |
+| `tooling` | 13 |
 
 ## Bounded lookup (no model or network calls)
 

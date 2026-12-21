@@ -20,6 +20,8 @@ import uvicorn
 from app.main import create_app
 from app.api.ssh_setup import desktop_ssh_root
 from app.security import verify_session_token
+from app.settings.models import ModelSettingsManager
+from app.settings.vault import native_vault
 
 _GRACE_SECONDS = 8
 
@@ -43,7 +45,11 @@ async def serve() -> int:
         listener.close()
         return 2
     data = Path(data_dir) if data_dir else None
+    # Trusted installer/test harnesses can suppress any access to the actual
+    # user credential vault; this flag disables (never relaxes) model settings.
+    model_settings = None if os.environ.get("AXON_DISABLE_MODEL_SETTINGS") == "1" else ModelSettingsManager(native_vault())
     app = create_app(session_token=token, ssh_setup_root=desktop_ssh_root(),
+                     model_settings=model_settings,
                      **({"workspace_root": data / "workspace"} if data is not None else {}))
     config = uvicorn.Config(
         app,
