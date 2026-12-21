@@ -50,8 +50,13 @@ def update_page(studio, backend, *, signed=True):
     page = context.new_page()
     try:
         page.goto(origin)
-        page.get_by_role("dialog", name="SSH setup", exact=True).get_by_role(
-            "button", name="Finish setup", exact=True).click()
+        onboarding = page.get_by_role("dialog", name="SSH setup", exact=True)
+        onboarding.get_by_role("button", name="Finish setup", exact=True).click()
+        # The finish action is asynchronous. Until React removes the modal,
+        # the rest of the native page is inert; Playwright fill may otherwise
+        # return without sending an input event to the task composer.
+        expect(onboarding).to_have_count(0, timeout=30_000)
+        expect(page.get_by_role("button", name="Connected", exact=True)).to_be_visible()
         yield page
     finally:
         context.close()
