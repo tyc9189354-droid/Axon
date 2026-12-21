@@ -42,7 +42,7 @@ fn main() {
             app.manage(sidecar::Backend::launch(resources, data));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![backend_connection, updater::check_update, updater::install_update, updater::update_progress])
+        .invoke_handler(tauri::generate_handler![backend_connection, updater::update_status, updater::check_update, updater::install_update, updater::update_progress])
         .on_window_event(|window, event| {
             if window.label() == "main" && matches!(event, WindowEvent::CloseRequested { .. }) {
                 if let Some(backend) = window.try_state::<sidecar::Backend>() {

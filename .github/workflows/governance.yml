@@ -2,7 +2,7 @@ name: Governance checks
 
 on:
   push:
-    branches: [main, phase1-validation, phase2-validation, phase3-validation, phase4-validation, phase5-validation, ssh-validation, release-validation, updater-validation, github-validation, github-agent-validation, modular-validation, release-auto-validation, phase13-validation]
+    branches: [main, phase1-validation, phase2-validation, phase3-validation, phase4-validation, phase5-validation, ssh-validation, release-validation, updater-validation, github-validation, github-agent-validation, modular-validation, release-auto-validation, phase13-validation, phase14-validation]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -26,3 +26,7 @@ jobs:
           python3 -m unittest discover -s scripts -p test_code_map.py
           python3 scripts/code_map.py --check
           python3 -m unittest discover -s scripts -p test_phase13_persistence.py
+          python3 -m unittest discover -s scripts -p test_release_version.py
+          python3 -m unittest discover -s scripts -p test_stable_release.py
+          python3 -m unittest discover -s scripts -p test_native_upgrade.py
+          python3 -m unittest discover -s scripts -p test_fetch_upgrade_baseline.py

@@ -1,0 +1,20 @@
+# Phase 14 — stable signed update lifecycle
+
+Ordinary verified main commits retain immutable graphical preview releases. A stable release is the explicit versioned, authenticated channel, not a preview promotion. The first candidate is 0.2.0, with unchanged application identifier, installation mode, workspace and SSH paths. Unsigned previews cannot inherit the trusted public key; their users install the first signed version manually once.
+
+## Desktop behavior
+
+On startup signed builds may check the fixed GitHub latest manifest, unless the user disables automatic checking. Unsigned builds show status without contacting the network. Checking never initiates installation. The user reviews the exact available version, confirms installation, and the UI prevents installation while observed tasks are active; failed downloads preserve the backend. Installation failure after backend shutdown requires reopening Axon. Unseen simultaneous external clients and OS termination are not a global transaction barrier.
+
+## Version and release policy
+
+Use `python scripts/release_version.py check`, `next` or `bump --part patch` (maintainer/build workflow, not an end-user command). A reviewed source version bump is the stable release trigger; non-version main commits still create previews. The first version is 0.2.0 and future patch/minor/major increments are explicit and monotonic across all native/frontend manifests. Existing release asset sets and tags are immutable. No force pushes, tag replacement, downgrade or reuse of a version on another commit.
+
+## Validation and release workflow
+
+1. Branch `phase14-validation` runs ordinary cross-platform regression, package and signature checks, plus two real native build versions on each platform. Each runner generates a separate disposable key, discards it after building, uploads only public key and signed fixture packages. An independent Linux job verifies minisign bytes and signed version, then pins the exact files. New Windows/macOS runners install/replace the verified fixtures and check persisted workspace, checkpoint, artifact, SSH and audit state. These are native installer/application replacement tests, not the actual running Tauri updater UI.
+2. Protected main signing workflow remains manually triggerable. A source version change on main triggers it automatically when repository variable `AXON_STABLE_RELEASE_ENABLED=1`. The owner-protected `desktop-signing` environment delivers the real signing credentials only to main. Candidate bytes and version are independently verified. The first baseline is the protected verified 0.1.0 candidate run 50767516988 if still available; later baseline is the previous stable release. Both installations must be verified before publication.
+3. Stable publish requires both explicitly enabled repository variables `AXON_STABLE_RELEASE_ENABLED=1` and `AXON_NATIVE_UPDATER_ACCEPTED=1`, same-run protected signatures and both native upgrade jobs, exact main push regression/governance/signature checks and unchanged main SHA. Publisher reserves a new tag, creates a draft, uploads matching files, compares remote SHA-256 and sizes, and promotes to latest only after all checks. Partial draft/orphan tag requires review rather than asset overwrite.
+4. **The latter acceptance variable must remain unset until actual signed Tauri check/download/install/restart tests on both supported devices have passed and the owner accepts the distribution trust limitations.** The CI harness does not certify GUI updater execution. The same production key must authenticate the old and new update. If the baseline artifact expires, a new trusted baseline candidate must be prepared, not replaced by an unsigned preview.
+
+Tauri signing is free, but does not provide Windows Authenticode or Apple Developer ID/notarization. The current packages are unsigned for Windows publisher trust and ad-hoc signed on macOS. Do not instruct end users to disable OS security. Stable publisher notes must disclose these limitations. See [UPDATER.md](UPDATER.md) and [RELEASE.md](RELEASE.md).

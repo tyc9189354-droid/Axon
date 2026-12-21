@@ -25,3 +25,5 @@ The main branch publishes only an **unsigned prerelease** automatically for ever
 6. Only publish the verified draft as latest stable on GitHub Releases after owner acceptance and exact-commit CI. Do not publish a manifest separately from matching assets. Keep signed release publishing gated and never overwrite a release. First signed version must be manually installed by unsigned preview users; ensuing signed versions can use in-app updates.
 
 No paid accounts, certificate orders, credentials, platform signing or stable release publication are performed by this checklist.
+
+Phase 14 supersedes the earlier manual-only publication design with an opt-in protected main version-bump workflow and an explicit native-updater acceptance gate. See [PHASE14.md](PHASE14.md). Existing previews and production trust limitations remain unchanged; no stable release is certified until both native installation gates and actual in-app update acceptance pass.

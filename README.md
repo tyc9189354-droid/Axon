@@ -61,3 +61,5 @@ npm run dev
 Open http://localhost:1420; connect using the local backend address and the session token from your launching shell. The disconnected UI sends no requests. Thread state is restored by UUID and the session credential stays in memory. For desktop development first prepare the backend with uv sync --locked and use the [desktop guide](docs/DESKTOP.md). No real provider is required for offline tests.
 
 No cloud credentials are required for these checks. A real provider must be explicitly configured for real inference (see the core guide). Browser E2E is a separate command from backend unit tests: build the frontend, select a Chromium executable via AXON_CHROMIUM_PATH or install Playwright Chromium, then run `cd backend && uv run --locked pytest -q e2e`.
+
+Phase 14 stable publication and startup update behavior: see [Phase 14](docs/PHASE14.md).

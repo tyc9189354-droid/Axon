@@ -51,6 +51,15 @@ class UpdateConfigTests(unittest.TestCase):
         self.assertIn("held.take()", source)
         self.assertIn("pending.phase(InstallPhase::InstallFailed)", source)
 
+    def test_update_status_is_local_read_only_without_network(self):
+        source = (ROOT / "src-tauri/src/updater.rs").read_text()
+        command = source.split("pub fn update_status", 1)[1].split("#[tauri::command]", 1)[0]
+        self.assertIn("!crate::local_main(&window)", command)
+        self.assertIn("enabled: enabled()", command)
+        self.assertIn("version: None", command)
+        self.assertNotIn("updater_builder", command)
+        self.assertNotIn("UpdaterExt", command)
+
     def test_unsigned_preview_has_no_updater_config(self):
         for config in ("tauri.conf.json", "tauri.installer.conf.json"):
             content = json.loads((ROOT / "src-tauri" / config).read_text())
@@ -78,12 +87,25 @@ class UpdateConfigTests(unittest.TestCase):
                 self.assertIn("command -v minisign", text)
                 self.assertNotIn("apt-get update &&", text)
 
-    def test_signing_workflow_cannot_publish(self):
+    def test_signing_and_verification_jobs_cannot_publish(self):
         text = (ROOT / ".github/workflows/signed-desktop.yml").read_text()
-        self.assertIn("environment: desktop-signing", text)
-        self.assertIn("contents: read", text)
-        self.assertNotIn("contents: write", text)
-        self.assertIn("github.ref == 'refs/heads/main'", text)
+        upstream, publisher = text.split("\n  publish-stable:", 1)
+        self.assertIn("environment: desktop-signing", upstream)
+        self.assertIn("contents: read", upstream)
+        self.assertNotIn("contents: write", upstream)
+        self.assertIn("github.ref == 'refs/heads/main'", upstream)
+        self.assertEqual(text.count("contents: write"), 1)
+        self.assertIn("needs: [verify, native-upgrade]", publisher)
+        self.assertIn("vars.AXON_STABLE_RELEASE_ENABLED == '1'", publisher)
+        self.assertIn("vars.AXON_NATIVE_UPDATER_ACCEPTED == '1'", publisher)
+        self.assertNotIn("secrets.TAURI_SIGNING_PRIVATE_KEY", publisher)
+        self.assertIn("github.ref == 'refs/heads/main'", publisher)
+        fixture = (ROOT / ".github/workflows/phase14-native-upgrade.yml").read_text()
+        self.assertIn("branches: [phase14-validation]", fixture)
+        self.assertIn("contents: read", fixture)
+        self.assertNotIn("contents: write", fixture)
+        self.assertNotIn("secrets.", fixture)
+        self.assertNotIn("desktop-signing", fixture)
 
 
 if __name__ == "__main__":

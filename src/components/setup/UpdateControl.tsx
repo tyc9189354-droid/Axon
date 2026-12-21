@@ -2,6 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { useStudio } from '../../stores/studioStore'
 import { useTranslation } from '../../i18n'
+import { hasActiveTasks, readAutoCheck, writeAutoCheck } from './updatePreference.ts'
+
+function storage(): Storage | undefined {
+  try { return window.localStorage } catch { return undefined }
+}
 
 type Status = {enabled:boolean;current_version:string;version:string|null}
 type Progress = {phase:'idle'|'downloading'|'verifying'|'installing'|'download_failed'|'install_failed';received:number;total:number|null}
@@ -13,26 +18,59 @@ type Notice = ''|'check_failed'|'download_failed'|'install_failed'
 export default function UpdateControl(){
   const {t}=useTranslation()
   const [status,setStatus]=useState<Status|null>(null)
+  const [autoCheck,setAutoCheck]=useState(()=>readAutoCheck(storage()))
+  const [preferenceSaved,setPreferenceSaved]=useState(true)
+  const [checked,setChecked]=useState(false)
   const [checking,setChecking]=useState(false)
   const [installing,setInstalling]=useState(false)
   const [open,setOpen]=useState(false)
   const [notice,setNotice]=useState<Notice>('')
   const [progress,setProgress]=useState<Progress|null>(null)
   const operation=useRef(false)
+  const preference=useRef(autoCheck)
+  const startup=useRef(false)
   const dialog=useRef<HTMLDialogElement>(null)
-  const active=useStudio(s=>Object.values(s.threads).some(thread=>['running','awaiting_approval'].includes(thread.status)))
+  const active=useStudio(s=>hasActiveTasks(s.threads))
   const restartRequired=notice==='install_failed'
   const check=useCallback(async ()=>{
     if(operation.current)return
     operation.current=true
     setChecking(true)
     setNotice('')
+    setChecked(false)
     setStatus(previous=>previous?{...previous,version:null}:null)
-    try{setStatus(await invoke<Status>('check_update'))}
+    try{
+      const result=await invoke<Status>('check_update')
+      setStatus(result)
+      setChecked(result.enabled)
+    }
     catch{setNotice('check_failed')}
     finally{operation.current=false;setChecking(false)}
   },[])
-  useEffect(()=>{void check()},[check])
+  useEffect(()=>{
+    // StrictMode may replay mount effects. Discover the native build once and
+    // never contact the release endpoint for unsigned/opted-out installations.
+    if(startup.current)return
+    startup.current=true
+    operation.current=true
+    setChecking(true)
+    async function start(){
+      let shouldCheck=false
+      try{
+        const result=await invoke<Status>('update_status')
+        setStatus(result)
+        shouldCheck=result.enabled&&preference.current
+      }catch{setNotice('check_failed')}
+      finally{operation.current=false;setChecking(false)}
+      if(shouldCheck)void check()
+    }
+    void start()
+  },[check])
+  function setStartupPreference(value:boolean) {
+    preference.current=value
+    setAutoCheck(value)
+    setPreferenceSaved(writeAutoCheck(storage(),value))
+  }
   useEffect(()=>{
     if(open&&!dialog.current?.open)dialog.current?.showModal()
     else if(!open&&dialog.current?.open)dialog.current.close()
@@ -52,13 +90,13 @@ export default function UpdateControl(){
     return()=>{live=false;clearTimeout(timer)}
   },[installing])
   async function install(){
-    if(!status?.enabled||!status.version||operation.current||active||restartRequired)return
+    if(!status?.enabled||!status.version||operation.current||hasActiveTasks(useStudio.getState().threads)||restartRequired)return
     if(!window.confirm(t(
-      'Install verified Axon {version}? Axon will restart. Your saved workspace and SSH setup will be kept.',
-      {version:status.version},'安裝已驗證的 Axon {version}？Axon 將重新啟動，保留已儲存的工作區及 SSH 設定。'
+      'Download and verify Axon {version}? Axon will restart after verification and installation. Your saved workspace and SSH setup will be kept.',
+      {version:status.version},'下載並驗證 Axon {version}？驗證及安裝完成後將重新啟動，保留已儲存的工作區及 SSH 設定。'
     )))return
     // Re-read task state after the blocking consent dialog.
-    if(Object.values(useStudio.getState().threads).some(thread=>['running','awaiting_approval'].includes(thread.status)))return
+    if(hasActiveTasks(useStudio.getState().threads))return
     operation.current=true
     setInstalling(true);setNotice('');setProgress(null)
     try{await invoke('install_update',{version:status.version})}
@@ -68,6 +106,7 @@ export default function UpdateControl(){
       setNotice(requiresRestart?'install_failed':'download_failed')
       // Pending native candidates are one-use; a retry needs a new check.
       setStatus(previous=>previous?{...previous,version:null}:null)
+      setChecked(false)
       operation.current=false
       setInstalling(false)
     }
@@ -76,8 +115,8 @@ export default function UpdateControl(){
   const percent=progress?.total&&progress.received<=progress.total
     ?Math.min(100,Math.floor(progress.received/progress.total*100)):undefined
   return <>
-    <button type="button" className="secondary-button" onClick={()=>setOpen(true)}>
-      {status?.version?t('Update {version}',{version:status.version},'更新 {version}'):t('Updates',undefined,'更新')}
+    <button type="button" className="secondary-button" aria-live="polite" onClick={()=>setOpen(true)}>
+      {status?.version?t('Update available: {version}',{version:status.version},'可更新：{version}'):t('Updates',undefined,'更新')}
     </button>
     <dialog className="ssh-dialog" ref={dialog} aria-label={t('Axon updates',undefined,'Axon 更新')}
       onCancel={event=>{event.preventDefault();close()}}>
@@ -93,7 +132,16 @@ export default function UpdateControl(){
           {!checking&&status&&!status.enabled&&<p>{t('This is an unsigned preview. Download a signed Axon release manually when available.',undefined,'這是未簽署更新簽章的預覽版。正式簽章版本發布後，請手動下載安裝。')}</p>}
           {!checking&&status?.enabled&&!notice&&!installing&&<p>{status.version
             ?t('A new version is available: {version}',{version:status.version},'已有新版本：{version}')
-            :t('Axon is up to date.',undefined,'Axon 已是最新版本。')}</p>}
+            :checked?t('Axon is up to date.',undefined,'Axon 已是最新版本。')
+            :t('Updates have not been checked yet.',undefined,'尚未檢查更新。')}</p>}
+          {status?.enabled&&<>
+            <label>
+              <input type="checkbox" checked={autoCheck} onChange={e=>setStartupPreference(e.target.checked)}/>{' '}
+              {t('Automatically check for updates when Axon starts',undefined,'Axon 啟動時自動檢查更新')}
+            </label>
+            <p>{t('Available updates are shown here. Installation always requires your confirmation.',undefined,'此處會顯示可用更新，安裝前一律需要您確認。')}</p>
+            {!preferenceSaved&&<p role="alert">{t('Update preference could not be saved. The current choice applies to this session.',undefined,'無法儲存更新偏好，目前的選擇僅適用於本次使用。')}</p>}
+          </>}
           {active&&<p>{t('Finish active tasks first.',undefined,'請先完成進行中的任務。')}</p>}
           {notice&&<p role="alert">{notice==='check_failed'
             ?t('Cannot check for updates right now. Please retry.',undefined,'目前無法檢查更新，請重試。')

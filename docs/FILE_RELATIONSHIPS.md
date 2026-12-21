@@ -27,7 +27,7 @@ flowchart LR
 
 ## Open only the relevant scope
 
-Indexed **160 files**, **300 direct/declared relationships**. Full machine-readable [graph](code-map.json).
+Indexed **173 files**, **313 direct/declared relationships**. Full machine-readable [graph](code-map.json).
 
 | Scope | Files |
 | --- | ---: |
@@ -44,29 +44,29 @@ Indexed **160 files**, **300 direct/declared relationships**. Full machine-reada
 | `backend/skills/media` | 4 |
 | `backend/ssh` | 5 |
 | `backend/tools` | 3 |
-| `ci` | 5 |
+| `ci` | 6 |
 | `configuration` | 9 |
 | `desktop/runtime` | 5 |
 | `frontend/api` | 6 |
 | `frontend/components/agents` | 1 |
 | `frontend/components/chat` | 1 |
 | `frontend/components/editors` | 2 |
-| `frontend/components/setup` | 4 |
+| `frontend/components/setup` | 5 |
 | `frontend/components/skills` | 2 |
 | `frontend/entry` | 3 |
 | `frontend/i18n` | 3 |
 | `frontend/stores` | 4 |
 | `qa/desktop` | 4 |
 | `qa/e2e` | 3 |
-| `qa/frontend` | 7 |
+| `qa/frontend` | 8 |
 | `qa/github_e2e` | 2 |
 | `qa/github_tests` | 5 |
 | `qa/media_e2e` | 2 |
 | `qa/media_tests` | 2 |
-| `qa/ssh_e2e` | 3 |
+| `qa/ssh_e2e` | 4 |
 | `qa/ssh_tests` | 2 |
 | `qa/tests` | 13 |
-| `tooling` | 13 |
+| `tooling` | 22 |
 
 ## Bounded lookup (no model or network calls)
 

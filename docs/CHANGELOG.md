@@ -10,6 +10,7 @@ Not a product release log until the application is runnable and verified.
 - Protected macOS signing now builds both app and dmg, generating the signed updater archive alongside the graphical installer. Required platform artifact checks run before upload; missing, empty or duplicate payloads fail closed.
 
 ### Added
+- Phase 14 signed-only startup update preference, synchronized 0.2.0 candidate version, immutable stable GitHub publication with explicit acceptance gates and native two-version fixture validation.
 - Phase 13 English and Traditional Chinese desktop UI with persisted locale, native OS credential-backed graphical model configuration and fixed-loopback detection.
 - Repeat installed runtime smoke launches to check workspace, checkpoint, artifact, audit and SSH identity preservation; optional trusted older-runtime compatibility fixture.
 - Dependency security audit gates for frontend regression, desktop preview packages and protected signed builds; native installer checks also run on PRs, without publishing.

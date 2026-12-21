@@ -1,8 +1,12 @@
 name: Axon signed updater preparation
 
-# Signing is intentionally manual and isolated from ordinary CI. The owner
-# configures desktop-signing with a main-only deployment rule and reviewers.
+# Protected signing is isolated from ordinary CI. Manual candidate builds
+# remain available; main-push builds are opt-in and publication is gated.
 on:
+  push:
+    branches: [main]
+    paths:
+      - "src-tauri/tauri.conf.json"
   workflow_dispatch:
 
 permissions:
@@ -10,7 +14,8 @@ permissions:
 
 jobs:
   sign:
-    if: github.ref == 'refs/heads/main'
+    name: Signed candidate (${{ matrix.arch }})
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.AXON_STABLE_RELEASE_ENABLED == '1')
     environment: desktop-signing
     strategy:
       fail-fast: false
@@ -104,8 +109,11 @@ jobs:
   verify:
     name: Independently verify signed update artifacts
     needs: sign
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     environment: desktop-signing
     steps:
       - uses: actions/checkout@v6
@@ -133,3 +141,102 @@ jobs:
           path: signed-output/
           if-no-files-found: error
           compression-level: 0
+
+      - name: Download prior authenticated update baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/fetch_upgrade_baseline.py previous-stage
+      - name: Independently authenticate both versions and pin upgrade plan
+        env:
+          AXON_UPDATER_PUBLIC_KEY: ${{ vars.AXON_UPDATER_PUBLIC_KEY }}
+        run: python scripts/verify_native_upgrade.py prepare --previous previous-stage --candidate signed-output --plan upgrade-plan.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: verified-native-upgrade-baseline
+          path: previous-stage/
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v6
+        with:
+          name: verified-native-upgrade-plan
+          path: upgrade-plan.json
+          if-no-files-found: error
+
+  native-upgrade:
+    name: Native signed upgrade (${{ matrix.arch }})
+    needs: verify
+    environment: desktop-signing
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: windows-x64
+          - os: macos-15
+            arch: macos-arm64
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          name: verified-signed-release-candidate
+          path: signed-output
+      - uses: actions/download-artifact@v8
+        with:
+          name: verified-native-upgrade-baseline
+          path: previous-stage
+      - uses: actions/download-artifact@v8
+        with:
+          name: verified-native-upgrade-plan
+          path: .
+      - name: Install both authenticated versions and verify retained data
+        env:
+          AXON_UPDATER_PUBLIC_KEY: ${{ vars.AXON_UPDATER_PUBLIC_KEY }}
+        run: python scripts/verify_native_upgrade.py test --previous previous-stage --candidate signed-output --plan upgrade-plan.json --report upgrade-report.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: native-signed-upgrade-${{ matrix.arch }}
+          path: upgrade-report.json
+          if-no-files-found: error
+
+  publish-stable:
+    name: Publish immutable signed stable release
+    if: github.ref == 'refs/heads/main' && vars.AXON_STABLE_RELEASE_ENABLED == '1' && vars.AXON_NATIVE_UPDATER_ACCEPTED == '1'
+    needs: [verify, native-upgrade]
+    environment: desktop-signing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: axon-stable-publication
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: verified-signed-release-candidate
+          path: signed-output
+      - name: Install independent signature verifier
+        shell: bash
+        run: |
+          apt_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${apt_sources[@]}" -o APT::Update::Error-Mode=any update
+          sudo apt-get "${apt_sources[@]}" install -y minisign
+          command -v minisign
+      - name: Check exact tested version and publish immutable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AXON_UPDATER_PUBLIC_KEY: ${{ vars.AXON_UPDATER_PUBLIC_KEY }}
+          AXON_STABLE_RELEASE_ENABLED: ${{ vars.AXON_STABLE_RELEASE_ENABLED }}
+          AXON_NATIVE_UPDATER_ACCEPTED: ${{ vars.AXON_NATIVE_UPDATER_ACCEPTED }}
+        run: python scripts/stable_release.py publish signed-output

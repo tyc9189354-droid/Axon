@@ -1,0 +1,124 @@
+name: Axon native upgrade validation
+
+# This workflow uses two real native packages per platform signed with a
+# runner-local, disposable test-only key. No production credentials or writes.
+on:
+  push:
+    branches: [phase14-validation]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build upgrade fixtures (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: windows-x64
+          - os: macos-15
+            arch: macos-arm64
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install pinned build dependencies
+        run: |
+          python -m pip install uv
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=high
+          rustup update stable
+      - name: Build exact current and previous signed fixture versions
+        run: python scripts/build_upgrade_fixture.py ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: fixture-${{ matrix.arch }}
+          path: ci-upgrade/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+  verify:
+    name: Independently verify fixture signatures (${{ matrix.arch }})
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [windows-x64, macos-arm64]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: fixture-${{ matrix.arch }}
+          path: ci-upgrade
+      - name: Install minisign from signed Ubuntu archive
+        shell: bash
+        run: |
+          apt_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${apt_sources[@]}" -o APT::Update::Error-Mode=any update
+          sudo apt-get "${apt_sources[@]}" install -y minisign
+          command -v minisign
+      - name: Authenticate previous and candidate bytes and version
+        run: |
+          AXON_UPDATER_PUBLIC_KEY="$(cat ci-upgrade/test-only.pub)" python scripts/verify_native_upgrade.py prepare --platform ${{ matrix.arch }} --previous ci-upgrade/previous --candidate ci-upgrade/candidate --plan upgrade-plan.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: fixture-plan-${{ matrix.arch }}
+          path: upgrade-plan.json
+          if-no-files-found: error
+          retention-days: 1
+
+  test:
+    name: Installed signed fixture upgrade (${{ matrix.arch }})
+    needs: verify
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: windows-x64
+          - os: macos-15
+            arch: macos-arm64
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          name: fixture-${{ matrix.arch }}
+          path: ci-upgrade
+      - uses: actions/download-artifact@v8
+        with:
+          name: fixture-plan-${{ matrix.arch }}
+          path: .
+      - name: Install and upgrade exact verified packages
+        shell: bash
+        run: |
+          export AXON_UPDATER_PUBLIC_KEY="$(cat ci-upgrade/test-only.pub)"
+          python scripts/verify_native_upgrade.py test --platform ${{ matrix.arch }} --previous ci-upgrade/previous --candidate ci-upgrade/candidate --plan upgrade-plan.json --report upgrade-report.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: fixture-upgrade-report-${{ matrix.arch }}
+          path: upgrade-report.json
+          if-no-files-found: error
+          retention-days: 1

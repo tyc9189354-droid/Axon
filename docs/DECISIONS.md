@@ -95,3 +95,7 @@ The Ubuntu-based verifier and media package-installation jobs use an explicit Ub
 ## ADR-021 — Phase 13 desktop configuration and preservation
 
 Owner requests graphical provider settings, localization, update UX and data retention. Explicit user configuration is desktop-sidecar authenticated, with OS credential storage and no renderer persistence of secrets. Fixed loopback port discovery is opt-in and does not inference-probe. Changes apply after restart; no cloud fallback in local-only mode. System/en/zh-TW selection persists only a locale preference. Existing application identifier, workspace path, user data and release tags remain unchanged. Native updater retains fixed GitHub release origin and signed-package checks; actual installed signed cross-version acceptance remains separate. Use disposable installed-runtime relaunch checks and reject failed gates rather than claim a production release. See [PHASE13.md](PHASE13.md).
+
+## Phase 14 — immutable stable channel and two independent acceptance gates
+
+Use reviewed source SemVer increments, protected main-only signing and a separately permissioned draft-to-latest publisher. Each native test fixture signing key is ephemeral, platform-specific and never uploaded. Independent verifier pins the artifact bytes, then native jobs test two-version retained data. Native OS installer tests do not certify active GUI updater behavior, so the explicit native acceptance gate is closed until owner-confirmed clean-device signed Tauri update tests. Keep immutable previews and app data identity unchanged.

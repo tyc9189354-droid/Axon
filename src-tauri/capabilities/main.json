@@ -7,6 +7,7 @@
   ],
   "permissions": [
     "allow-backend-connection",
+    "allow-update-status",
     "allow-check-update",
     "allow-install-update",
     "allow-update-progress"

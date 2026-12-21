@@ -32,10 +32,15 @@ Statuses: READY (dependencies done, unclaimed), TODO (not ready), ACTIVE (claime
 | AX-100 | 10 | REVIEW | Lead/Backend/Frontend | AX-062 | Explicit GitHub skill, full-history managed Git, branches/conflicts, PR and Actions, approved local source repair |
 | AX-110 | 11 | DONE | Lead | AX-062 | Behavior-preserving module extraction, deterministic source dependency map, bounded navigation, stale-index CI gate |
 | AX-120 | 12 | DONE | Lead | AX-070 | Automatic per-main-SHA graphical preview release, exact checks, historical assets and replay protection |
-| AX-130 | 13 | REVIEW | Desktop | AX-070 | Signed updater interface and lifecycle safety, progress and version/status; real upgrade remains a separate gate |
-| AX-131 | 13 | REVIEW | Frontend | AX-040 | Traditional Chinese/English, system preference and persistent manual switch |
+| AX-130 | 13 | DONE | Desktop | AX-070 | Signed updater interface and lifecycle safety, progress and version/status; real upgrade remains a separate gate |
+| AX-131 | 13 | DONE | Frontend | AX-040 | Traditional Chinese/English, system preference and persistent manual switch |
 | AX-132 | 13 | REVIEW | Backend | AX-020, AX-062 | Authenticated graphical model settings, protected credentials, explicit trusted endpoint check |
-| AX-133 | 13 | REVIEW | Security/QA | AX-070 | Installer data-preservation and upgrade acceptance harness, independent verification |
+| AX-133 | 13 | DONE | Security/QA | AX-070 | Installer data-preservation and upgrade acceptance harness, independent verification |
+
+| AX-140 | 14 | REVIEW | Desktop | AX-130 | Signed-only automatic check preference, explicit safe installation, manual fallback |
+| AX-141 | 14 | REVIEW | Lead | AX-120 | Immutable stable publication after exact-main checks and signed native upgrade |
+| AX-142 | 14 | REVIEW | Security/QA | AX-133 | Real two-version Windows/macOS installation and data preservation, independent signatures |
+| AX-143 | 14 | REVIEW | Lead | AX-120 | Synchronized source SemVer and explicit version increment guard |
 
 ## Handoff log template
 
@@ -155,3 +160,9 @@ Phase 13 local integration: four agent deliveries integrated into one candidate.
 Phase 13 validation follow-up: the first candidate fc3725c30c9f98da2995e73ac76d7dae8a9b5e13 failed the Windows packaged Reader smoke ([job](https://github.com/tyc9189354-droid/Axon/actions/runs/50772119105/job/156677139069)); initial logs only showed a nonzero client exit. The revised candidate avoids native embedding initialization for a missing/empty offline cache, preserves the successful Reader/artifact gate, bounds the smoke deadline and reports only safe status/audit categories. Focused Reader/Phase 3 suite 42/42 and persistence harness 5/5 passed locally; revalidate exact candidate on both target platforms.
 
 Second candidate a691d810be783fe75b03dec813da062c9c72f441 passed the Reader execution stage rapidly but Windows cleanup reported a locked SQLite file ([job](https://github.com/tyc9189354-droid/Axon/actions/runs/50772773217/job/156679322416)). Close both smoke harness SQLite connection handles explicitly (sqlite3 context managers only manage transactions). Preserve all assertions and require disposable fixture deletion; add handle cleanup regression. Full corrected backend suite 257 passed, one Linux platform skip, 158 subtests.
+
+Phase 13 verified and integrated: exact SHA 7f5043a4bf4d2b15b3e906b1791d5c35f1ce0c77 (tree e66f17acab62f223f1d3b48f7741c53c23d3a442) passed all 13 required jobs: [regression](https://github.com/tyc9189354-droid/Axon/actions/runs/50773099270), [governance](https://github.com/tyc9189354-droid/Axon/actions/runs/50773099219), [signature](https://github.com/tyc9189354-droid/Axon/actions/runs/50773099283), [native installers](https://github.com/tyc9189354-droid/Axon/actions/runs/50773099227). Lead performed verified non-force main fast-forward. AX-132 remains REVIEW for native credential-store round-trip; AX-130 and AX-133 completion is within their scoped implementation/harness, not actual in-app signed upgrades.
+
+Phase 14 owner authorizes parallel implementation, exact tested main integration, history and user data preservation. Baseline 7f5043a4bf4d2b15b3e906b1791d5c35f1ce0c77. Worktrees agent/AX-140 (UI and Rust updater), agent/AX-141 (publisher), agent/AX-142 (native upgrade verification), agent/AX-143 (version synchronization). Lead owns CI, documentation and source map. First proposed stable version 0.2.0; no production release until protected signing and actual native acceptance conditions are met.
+
+Phase 14 local handoffs: AX-140 7fc1371 (32 frontend tests, 3 Chromium updater UI tests and 28 desktop static tests); AX-141 4c3500c (18 stable publication fail-closed mock tests); AX-142 7e2e8a8 (10 guard tests and real simulated prior/current sidecar persistence); AX-143 133ed24 (10 version tests). Lead integrated 257 backend tests + 158 subtests (one Windows ACL skip on Linux), frontend build, 28 static, version/publisher/native-plan/baseline suites (43 tests), 6 persistence and 4 map tests. Updated prior static signing-only check to require a separate gated release-write job; upstream jobs retain read-only scope. Exact candidate requires all 13 existing CI jobs plus 6 native signed fixture jobs before main; production-key signing and actual GUI Tauri updater acceptance remain separate gates.

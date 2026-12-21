@@ -106,6 +106,20 @@ pub struct UpdateStatus {
     version: Option<String>,
 }
 
+/// Return only native build identity/capability; this command never accesses
+/// the network or creates a pending update.
+#[tauri::command]
+pub fn update_status(window: WebviewWindow) -> Result<UpdateStatus, String> {
+    if !crate::local_main(&window) {
+        return Err("Update unavailable.".into());
+    }
+    Ok(UpdateStatus {
+        enabled: enabled(),
+        current_version: window.app_handle().package_info().version.to_string(),
+        version: None,
+    })
+}
+
 #[tauri::command]
 pub async fn check_update(window: WebviewWindow, pending: State<'_, Pending>) -> Result<UpdateStatus, String> {
     if !crate::local_main(&window) {
