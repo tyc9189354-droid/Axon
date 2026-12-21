@@ -25,6 +25,7 @@ DECLARED = (
     ("src/api/client.ts", "backend/app/api/transport.py", "HTTP/WS"),
     ("src/api/nativeRequests.ts", "backend/app/api/ssh_setup.py", "HTTP"),
     ("src/api/nativeRequests.ts", "backend/app/api/github_sync.py", "HTTP"),
+    ("src/api/nativeRequests.ts", "backend/app/api/releases.py", "HTTP"),
     ("src/api/nativeRequests.ts", "backend/app/api/transport.py", "HTTP"),
     ("src-tauri/src/main.rs", "src/api/client.ts", "desktop IPC contract"),
     ("src-tauri/src/sidecar/runtime.rs", "backend/app/sidecar.py", "launch"),

@@ -7,7 +7,7 @@ The main branch publishes only an **unsigned prerelease** automatically for ever
 - Every main push builds both native installers, verifies their installed payloads, packages both assets with SHA-256 checksums, and waits for the same commit’s main-push regression, governance and updater-signature test workflows.
 - Release tags use the stable native base SemVer plus `-preview.g` and the full Git SHA. Retrying a successful release does not replace its assets. Each eligible commit has a distinct release; the original v0.1.0-preview.1 remains available. The native application version is not incremented for these unsigned previews.
 - Concurrent distinct main commits publish independently if each remains in main history; a removed commit, missing/failed check, unrelated tag, or conflicting draft blocks publication. A failed publication can be rerun after resolving the cause. An incomplete draft requires manual inspection.
-- Download the latest available preview from [GitHub Releases](https://github.com/tyc9189354-droid/Axon/releases); prereleases are not advertised as latest stable or served as automatic updates.
+- Download the latest available preview from [GitHub Releases](https://github.com/tyc9189354-droid/Axon/releases); prereleases are not advertised as latest stable or served as automatically installed updates. New previews offer automatic in-app discovery and a user-controlled official release page; the first signed version still requires manual installation.
 
 ## Owner prerequisites (three independent trust mechanisms)
 

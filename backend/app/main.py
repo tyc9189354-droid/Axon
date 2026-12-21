@@ -137,6 +137,8 @@ def create_app(
         install_ssh_routes(application, ssh_setup_root)
         from app.api.github_sync import install_github_routes
         install_github_routes(application, Path(workspace_root or _DEFAULT_WORKSPACE).resolve())
+        from app.api.releases import install_release_routes
+        install_release_routes(application, os.environ.get("AXON_BUILD_SHA"))
     return application
 
 

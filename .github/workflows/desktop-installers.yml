@@ -48,6 +48,7 @@ jobs:
         run: npm run tauri -- icon src-tauri/icons/icon.png --output src-tauri/icons
       - name: Build native installer
         env:
+          AXON_BUILD_SHA: ${{ github.sha }}
           VITE_AXON_GITHUB_CLIENT_ID: ${{ vars.AXON_GITHUB_CLIENT_ID }}
         run: npm run tauri -- build --config src-tauri/tauri.installer.conf.json --bundles ${{ matrix.bundle }}
       - name: Smoke-test payload installed by Windows setup

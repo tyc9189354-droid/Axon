@@ -69,3 +69,24 @@ export async function fileRequest(context:RequestContext, path: string, limit: n
   if (!context.current() || signal?.aborted) throw Error('Disconnected')
   return new Blob(chunks,{type:'application/octet-stream'})
 }
+
+
+export type ReleaseStatus = {state:'disabled'|'available'|'current'|'unavailable';tag:string|null}
+export async function releaseRequest(context:RequestContext, open=false):Promise<ReleaseStatus|null> {
+  const c=context.config
+  if(!c||!context.ready())throw Error('Release check unavailable')
+  const r=await context.fetcher(c.base_url+(open?'/api/releases/open':'/api/releases/status'),{
+    method:open?'POST':'GET',headers:{Authorization:`Bearer ${c.session_token}`},
+    cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
+    signal:AbortSignal.timeout(25000)
+  })
+  if(!r.ok||!context.current()||!context.ready())throw Error('Release check unavailable')
+  const text=await r.text()
+  if(text.length>4096||!context.current()||!context.ready())throw Error('Invalid release status')
+  const value=JSON.parse(text)
+  if(open){if(value?.ok!==true)throw Error('Release page unavailable');return null}
+  if(!value||!['disabled','available','current','unavailable'].includes(value.state)
+    ||(value.state==='available'?typeof value.tag!=='string'||!/^v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)-preview\.g[0-9a-f]{40}$/.test(value.tag):value.tag!==null))
+    throw Error('Invalid release status')
+  return value as ReleaseStatus
+}

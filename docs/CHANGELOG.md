@@ -5,12 +5,14 @@ Not a product release log until the application is runnable and verified.
 ## Unreleased — 2026-12-20
 
 ### Added
+- Desktop release discovery on startup and every six hours (optional), with explicit checks, strict public GitHub metadata and forward-commit validation; unsigned previews link to the official installer page. Signed builds retain verified in-app installation with consent.
+- English and Traditional Chinese localized interface, system-language default, immediate manual switching and persisted local preferences, including first-launch setup.
 - Automatic per-main-push Windows/macOS graphical preview releases with SHA-derived immutable tags, exact-commit CI gate, independent concurrent releases and preserved history.
 - Deterministic source relationship map and bounded path/scope/Mermaid lookup with freshness CI gate.
 - Modular graph lifecycle and skill adapters, transport security/peer/state, trusted subprocesses, SSH profile/storage, GitHub contracts/session/REST, native frontend requests and Rust runtime construction; preserve existing interfaces.
 - Explicit desktop GitHub Agent with full-history managed Git worktrees, branches, diff and conflict resolution, PR creation/review, Actions diagnostics/rerun and local-only approved source repair; installed Git required for Git worktrees.
 - Desktop GitHub direct selected-file pull and atomic multi-file commit upload using GitHub App device authorization and exact transfer review; no local Git CLI or token exposure to the renderer. Live GitHub App setup remains owner-controlled.
-- Guarded Tauri signed-updater preparation, explicit user consent, owner-only signing setup helper and candidate workflow; unsigned previews keep updates disabled.
+- Guarded Tauri signed-updater preparation, explicit user consent, owner-only signing setup helper and candidate workflow; unsigned previews keep automatic installation disabled.
 - Graphical Windows x64 and macOS Apple Silicon installer pipeline; explicit unsigned preview release marker, both verified installed payloads, checksum manifest, and exact-main-SHA CI release gate.
 - Windows native handle-based SSH ACL inspection/initialization, eliminating repetitive PowerShell startup.
 - Owner-requested native first-launch SSH onboarding: isolated remote identity, optional separate GitHub identity, pinned host profile and explicit SSH probes, OS-managed inbound setup and local banner status; no unattended service/firewall modification.

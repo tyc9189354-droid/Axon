@@ -1,6 +1,6 @@
 import { connection, isThreadId, parseEvent, parseSkills, parseSnapshot, safePath, pending, type PendingAction, type Skill, type Snapshot, type ServerEvent } from './protocol.ts'
 import type { GitHubAction } from './github.ts'
-import { sshRequest, githubRequest, fileRequest, type RequestContext } from './nativeRequests.ts'
+import { sshRequest, githubRequest, fileRequest, releaseRequest, type RequestContext } from './nativeRequests.ts'
 import type { LiveThread } from '../stores/liveModel.ts'
 import { isSSHResultAction, parseSSHResult, parseSSHStatus, type SSHAction, type SSHStatus, type SSHResult } from './ssh.ts'
 
@@ -238,6 +238,8 @@ export class LocalClient {
     const raw = await sshRequest(this.requestContext(),action,signal)
     return isSSHResultAction(action) ? parseSSHResult(raw) : parseSSHStatus(raw)
   }
+  async releaseStatus(){return releaseRequest(this.requestContext())}
+  async openRelease(){await releaseRequest(this.requestContext(),true)}
   async githubAction(action: GitHubAction): Promise<unknown> {
     return githubRequest(this.requestContext(),action)
   }

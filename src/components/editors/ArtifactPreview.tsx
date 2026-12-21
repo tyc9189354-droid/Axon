@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/LanguageProvider.tsx'
 import { lazy, Suspense, useState } from 'react'
 import { client } from '../../stores/studioStore.ts'
 import { record, safePath, type PendingAction, type Artifact } from '../../api/protocol.ts'
@@ -14,6 +15,7 @@ function filename(path:string){return path.split('/').at(-1) || 'artifact'}
 type Preview={path:string;text:string;original?:string}
 
 export function ArtifactList({artifacts,connected}:{artifacts:Artifact[];connected:boolean}) {
+  const {t:tr}=useI18n()
   const [preview,setPreview]=useState<Preview|null>(null)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
@@ -31,24 +33,26 @@ export function ArtifactList({artifacts,connected}:{artifacts:Artifact[];connect
     finally{setBusy(false)}
   }
   return <>
-    {artifacts.length===0?<div className="artifact-empty">No files created</div>:artifacts.map(a=><div className="artifact-row" key={a.rel_path}><strong>{filename(a.rel_path)}</strong>
+    {artifacts.length===0?<div className="artifact-empty">{tr("No files created")}</div>:artifacts.map(a=><div className="artifact-row" key={a.rel_path}><strong>{filename(a.rel_path)}</strong>
       <small>{a.rel_path}</small><small>{a.description}</small><div className="action-buttons">
-      <button type="button" className="secondary-button" disabled={!connected||busy||!textExtensions.test(a.rel_path)} onClick={()=>void open(a,false)}>Preview</button>
-      <button type="button" className="secondary-button" disabled={!connected||busy} onClick={()=>void open(a,true)}>Download</button>
+      <button type="button" className="secondary-button" disabled={!connected||busy||!textExtensions.test(a.rel_path)} onClick={()=>void open(a,false)}>{tr("Preview")}</button>
+      <button type="button" className="secondary-button" disabled={!connected||busy} onClick={()=>void open(a,true)}>{tr("Download")}</button>
       </div></div>)}
-    {error && <p role="alert" className="notice">{error}</p>}
+    {error && <p role="alert" className="notice">{tr(error)}</p>}
     {preview && connected && <PreviewWindow preview={preview} close={()=>setPreview(null)}/>}
   </>
 }
 function PreviewWindow({preview,close}:{preview:Preview;close:()=>void}) {
-  return <div className="editor-overlay" role="dialog" aria-modal="true" aria-label="File preview">
-    <div className="editor-panel"><header><h2>{preview.original!==undefined?'Proposed changes':'File preview'} · {filename(preview.path)}</h2><button type="button" className="secondary-button" onClick={close}>Close preview</button></header>
+  const {t:tr}=useI18n()
+  return <div className="editor-overlay" role="dialog" aria-modal="true" aria-label={tr("File preview")}>
+    <div className="editor-panel"><header><h2>{preview.original!==undefined?tr("Proposed changes"):tr("File preview")} · {filename(preview.path)}</h2><button type="button" className="secondary-button" onClick={close}>{tr("Close preview")}</button></header>
       <p>{preview.path} · Read only</p>
-      <Suspense fallback={<p>Loading local editor…</p>}><Editor text={preview.text} original={preview.original}/></Suspense>
+      <Suspense fallback={<p>{tr("Loading local editor…")}</p>}><Editor text={preview.text} original={preview.original}/></Suspense>
     </div>
   </div>
 }
 export function PendingDiff({action,connected}:{action:PendingAction;connected:boolean}) {
+  const {t:tr}=useI18n()
   const op=record(action.operation)
   const pre=record(action.precondition)
   const [preview,setPreview]=useState<Preview|null>(null)
@@ -77,8 +81,8 @@ export function PendingDiff({action,connected}:{action:PendingAction;connected:b
     }catch{setError('Cannot show an exact diff: current file is unavailable or differs from the approved snapshot.')}
     finally{setBusy(false)}
   }
-  return <div><button type="button" className="secondary-button" disabled={!connected||busy} onClick={()=>void show()}>Review proposed diff</button>
-    {error&&<p role="alert" className="notice">{error}</p>}
+  return <div><button type="button" className="secondary-button" disabled={!connected||busy} onClick={()=>void show()}>{tr("Review proposed diff")}</button>
+    {error&&<p role="alert" className="notice">{tr(error)}</p>}
     {preview&&connected&&<PreviewWindow preview={preview} close={()=>setPreview(null)}/>}
   </div>
 }

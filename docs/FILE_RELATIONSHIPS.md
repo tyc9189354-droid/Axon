@@ -27,12 +27,12 @@ flowchart LR
 
 ## Open only the relevant scope
 
-Indexed **146 files**, **257 direct/declared relationships**. Full machine-readable [graph](code-map.json).
+Indexed **153 files**, **275 direct/declared relationships**. Full machine-readable [graph](code-map.json).
 
 | Scope | Files |
 | --- | ---: |
 | `backend/agents` | 10 |
-| `backend/api` | 7 |
+| `backend/api` | 8 |
 | `backend/entry` | 5 |
 | `backend/github` | 5 |
 | `backend/memory` | 2 |
@@ -53,17 +53,18 @@ Indexed **146 files**, **257 direct/declared relationships**. Full machine-reada
 | `frontend/components/setup` | 3 |
 | `frontend/components/skills` | 2 |
 | `frontend/entry` | 3 |
+| `frontend/i18n` | 2 |
 | `frontend/stores` | 4 |
 | `qa/desktop` | 4 |
-| `qa/e2e` | 3 |
-| `qa/frontend` | 5 |
+| `qa/e2e` | 4 |
+| `qa/frontend` | 7 |
 | `qa/github_e2e` | 2 |
 | `qa/github_tests` | 5 |
 | `qa/media_e2e` | 2 |
 | `qa/media_tests` | 2 |
 | `qa/ssh_e2e` | 2 |
 | `qa/ssh_tests` | 2 |
-| `qa/tests` | 12 |
+| `qa/tests` | 13 |
 | `tooling` | 12 |
 
 ## Bounded lookup (no model or network calls)

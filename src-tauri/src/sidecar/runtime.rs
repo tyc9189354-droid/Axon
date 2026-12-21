@@ -68,7 +68,8 @@ fn packaged_command(root: &Path, data: &Path) -> io::Result<Command> {
     std::fs::create_dir_all(data)?;
     let mut command = Command::new(executable);
     command.current_dir(data).args(["-I", "-B", "-u"]).arg(bootstrap)
-        .env("AXON_DESKTOP_DATA_DIR", data);
+        .env("AXON_DESKTOP_DATA_DIR", data)
+        .env("AXON_BUILD_SHA", option_env!("AXON_BUILD_SHA").unwrap_or(""));
     Ok(command)
 }
 
@@ -85,7 +86,8 @@ pub(super) fn make_command(token: &str, resources: &Path, data: &Path) -> io::Re
         let mut dev = Command::new(uv_executable()?);
         dev.current_dir(backend_dir()?)
             .args(["run", "--locked", "--no-sync", "python", "-m", "app.sidecar"])
-            .env_remove("AXON_DESKTOP_DATA_DIR");
+            .env_remove("AXON_DESKTOP_DATA_DIR")
+            .env_remove("AXON_BUILD_SHA");
         dev
     };
     command

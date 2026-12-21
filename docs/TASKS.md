@@ -32,6 +32,7 @@ Statuses: READY (dependencies done, unclaimed), TODO (not ready), ACTIVE (claime
 | AX-100 | 10 | REVIEW | Lead/Backend/Frontend | AX-062 | Explicit GitHub skill, full-history managed Git, branches/conflicts, PR and Actions, approved local source repair |
 | AX-110 | 11 | DONE | Lead | AX-062 | Behavior-preserving module extraction, deterministic source dependency map, bounded navigation, stale-index CI gate |
 | AX-120 | 12 | REVIEW | Lead | AX-070 | Automatic per-main-SHA graphical preview release, exact checks, historical assets and replay protection |
+| AX-130 | 13 | REVIEW | Lead | AX-070 | Automatic preview discovery, guarded signed updates, system/manual English and Traditional Chinese UI |
 
 ## Handoff log template
 
@@ -137,3 +138,5 @@ Phase 11 local validation: backend/SSH/GitHub 237 passed + 158 subtests, one Win
 Phase 11 integrated: main d6f669fcfef423c46cb8a18a146f8ac8201f1701; all nine required candidate jobs passed ([regression](https://github.com/tyc9189354-droid/Axon/actions/runs/50705142150), [governance](https://github.com/tyc9189354-droid/Axon/actions/runs/50705142109)).
 
 Phase 12 AX-120 claim: baseline main d6f669fcfef423c46cb8a18a146f8ac8201f1701; Lead/session owns release policy, desktop release script/tests, workflow triggers, governance/docs and regenerated source map. Candidate release-auto-validation. Local desktop static/release/updater suite 20/20 passed including nine release tests; native and remote release evidence pending. Existing v0.1.0-preview.1 must remain unchanged.
+
+Phase 13 AX-130 claim: baseline main 79427a37afb2f8de77d16ba670c6c9e5258faf23; Lead/session owns desktop release discovery, native build identity, UI preferences/catalog, focused tests, docs and source map on release-auto-validation. No production signing credentials provisioned; no unsigned automatic install. Local frontend typecheck, production build and 28 unit tests; six release discovery/auth tests; 23 desktop configuration/release/signature tests; code map and governance checks passed. Browser tests added, local launch blocked by missing Chromium executable; remote browser/native package and signed version-to-version tests remain pending.
