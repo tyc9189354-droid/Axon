@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   signature:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
@@ -25,8 +25,13 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install verifier and pinned Tauri CLI
+        shell: bash
         run: |
-          sudo apt-get update && sudo apt-get install -y minisign
+          # Only the signed Ubuntu archive is needed; unrelated third-party mirrors can fail.
+          apt_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${apt_sources[@]}" -o APT::Update::Error-Mode=any update
+          sudo apt-get "${apt_sources[@]}" install -y minisign
+          command -v minisign
           npm ci --no-audit --no-fund
       - name: Test real ephemeral signatures and rejection cases
         run: python3 scripts/test_signed_release.py

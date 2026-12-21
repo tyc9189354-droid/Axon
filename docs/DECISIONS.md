@@ -85,3 +85,9 @@ Owner requests module separation and reduced development context overhead. Extra
 ## ADR-020 — Automatic immutable preview publication per main push
 
 Owner requests automatic graphical installer releases for every verified main update, retaining history. Use the full source SHA as a deterministic prerelease identifier on the existing native base SemVer, with no manually incremented marker. Validate both installed payloads and their checksums, exact main-push regression/governance/updater-verification results, and ancestry of the source commit on main. Distinct commits can publish independently even if main advances; same-SHA retries preserve existing matched assets, conflicting tags/drafts fail closed. A failed check prevents publication; retry the failed publication job after correction. This is an unsigned preview workflow, not a stable release, native version bump, signed updater or OS code-signing bypass.
+
+## ADR-021 — Complete signed macOS bundle
+
+A DMG is an installation disk image, not the Tauri updater archive. Build both app and dmg for protected macOS candidates; Windows retains NSIS. Before upload require a nonempty unique installer, updater payload and adjacent signature for the platform. The separate verifier still authenticates the exact bytes and signed version with minisign before staging; missing artifacts cannot produce a manifest. No change to release permissions, version policy, updater public key, or Apple notarization requirements.
+
+The Ubuntu-based verifier and media package-installation jobs use an explicit Ubuntu 24.04 LTS runner and its signed Ubuntu archive; unrelated third-party APT sources are excluded only for those commands. Strict APT error handling and executable presence checks prevent false success.

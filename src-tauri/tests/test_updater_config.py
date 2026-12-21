@@ -29,6 +29,26 @@ class UpdateConfigTests(unittest.TestCase):
             self.assertFalse(content["bundle"].get("createUpdaterArtifacts", False))
         self.assertEqual(prepare.ENDPOINT, "https://github.com/tyc9189354-droid/Axon/releases/latest/download/latest.json")
 
+    def test_signed_workflow_builds_update_enabled_macos_app_and_checks_bundle(self):
+        text = (ROOT / ".github/workflows/signed-desktop.yml").read_text()
+        self.assertIn("bundle: 'app,dmg'", text)
+        self.assertIn("bundle: nsis", text)
+        check = "python scripts/signed_release.py src-tauri/target/release/bundle --check-bundle ${{ matrix.arch }}"
+        self.assertIn(check, text)
+        self.assertLess(text.index("Build signed update candidates"), text.index(check))
+        self.assertLess(text.index(check), text.index("Upload signed candidates"))
+
+    def test_minisign_uses_pinned_runner_and_fails_closed_on_install_failure(self):
+        for name in ("signed-desktop.yml", "updater-signature-check.yml"):
+            text = (ROOT / ".github/workflows" / name).read_text()
+            with self.subTest(workflow=name):
+                self.assertIn("runs-on: ubuntu-24.04", text)
+                self.assertIn("Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources", text)
+                self.assertIn("Dir::Etc::sourceparts=-", text)
+                self.assertIn("APT::Update::Error-Mode=any update", text)
+                self.assertIn("command -v minisign", text)
+                self.assertNotIn("apt-get update &&", text)
+
     def test_signing_workflow_cannot_publish(self):
         text = (ROOT / ".github/workflows/signed-desktop.yml").read_text()
         self.assertIn("environment: desktop-signing", text)

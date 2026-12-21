@@ -44,3 +44,7 @@ Phase 11 governance runs the source-map unit tests and `python scripts/code_map.
 Phase 12 gates each automatic unsigned preview on the exact main push head passing regression, governance and updater-signature verification, plus both installed-payload smoke checks and verified distribution assets. Separate SHA-scoped publication concurrency avoids replacing other commits’ pending jobs. The tag is deterministic per SHA; validation branches never publish.
 
 Frontend, preview package and protected signed candidate jobs fail on high/critical npm audit findings. Installer packaging also runs on pull requests against main, without publishing. The release-write gate still applies only to main pushes; signed candidate preparation remains protected and manual.
+
+Protected signed macOS builds require both app and dmg targets. Per-platform artifact checks reject absent, empty, duplicate or unsigned expected payloads before upload; separate minisign checks still validate bytes and signed version before staging. The PR signature test workflow adds synthetic filesystem regression fixtures and retains ephemeral real-key signature rejection tests.
+
+CI package-installation jobs for minisign and FFmpeg use Ubuntu 24.04 and the signed Ubuntu archive only, with strict APT errors; unrelated third-party repositories caused an HTTP 403 on the Ubuntu 26.04 runner. The minisign steps explicitly check the verifier is installed before testing or staging. Package signature validation remains enabled.
