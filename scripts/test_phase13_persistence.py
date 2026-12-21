@@ -1,6 +1,7 @@
 """Offline acceptance harness guard tests; not a native updater test."""
 import json
 import os
+import sqlite3
 from pathlib import Path
 import tempfile
 import unittest
@@ -66,6 +67,20 @@ class PersistenceSmokeTests(unittest.TestCase):
                 changed = {**self.keys, key: value}
                 with self.assertRaises(RuntimeError):
                     check_preserved_state(self.state, self.state, self.keys, changed)
+
+    def test_audit_snapshot_closes_database_handle(self):
+        database = self.root / "fixture.sqlite"
+        db = sqlite3.connect(database)
+        db.execute("CREATE TABLE axon_audit (id, thread_id, event, outcome)")
+        db.execute("INSERT INTO axon_audit VALUES (1, 'fixture', 'reader', 'completed')")
+        db.commit()
+        db.close()
+        with patch("smoke_installer_runtime.sqlite3.connect", wraps=sqlite3.connect) as connect:
+            self.assertEqual(audit_snapshot(database), ((1, "fixture", "reader", "completed"),))
+            connect.assert_called_once_with(database)
+        # Windows disallows unlinking SQLite files with live handles.
+        database.unlink()
+        self.assertFalse(database.exists())
 
     def test_missing_database_is_not_created(self):
         database = self.root / "missing.sqlite"

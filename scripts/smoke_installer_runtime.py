@@ -4,7 +4,7 @@ By default relaunch the *same* runtime. An optional previous-runtime path tests
 backend data compatibility across two trusted payloads, not native updater
 installation or GUI behavior. Never use a real user's home, settings or files.
 """
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 import argparse
 import json
@@ -152,7 +152,7 @@ class RuntimeSession:
                 observed = self.state(thread_id).get("status")
                 if isinstance(observed, str) and observed in _SAFE_STATES:
                     status = observed
-                with sqlite3.connect(self.root / "data" / "workspace" / "axon.sqlite", timeout=2) as db:
+                with closing(sqlite3.connect(self.root / "data" / "workspace" / "axon.sqlite", timeout=2)) as db:
                     stages = [event + ":" + outcome for event, outcome in db.execute(
                         "SELECT event,outcome FROM axon_audit WHERE thread_id=? ORDER BY id DESC LIMIT 12",
                         (thread_id,)) if event in _SAFE_READER_EVENTS and outcome in _SAFE_OUTCOMES]
@@ -196,7 +196,7 @@ def session(stage: Path, root: Path):
 
 def audit_snapshot(database: Path) -> tuple:
     require(database.is_file(), "Persistent workspace database missing.")
-    with sqlite3.connect(database) as db:
+    with closing(sqlite3.connect(database)) as db:
         require(db.execute("PRAGMA quick_check").fetchone() == ("ok",),
                 "Persistent workspace database integrity check failed.")
         return tuple(db.execute("SELECT id,thread_id,event,outcome FROM axon_audit ORDER BY id"))
