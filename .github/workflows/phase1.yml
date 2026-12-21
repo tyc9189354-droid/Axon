@@ -55,6 +55,8 @@ jobs:
         shell: bash
         run: |
           npm ci --no-audit --no-fund
+      - name: Reject high or critical npm advisories
+        run: npm audit --audit-level=high
       - run: npm run test
       - run: npm run build
 

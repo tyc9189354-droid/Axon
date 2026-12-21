@@ -5,6 +5,8 @@ Not a product release log until the application is runnable and verified.
 ## Unreleased — 2026-12-20
 
 ### Added
+- Dependency security audit gates for frontend regression, desktop preview packages and protected signed builds; native installer checks also run on PRs, without publishing.
+- Update Vite to 7.3.8 and Tailwind CSS to 4.3.5, removing vulnerable transitive tar (local npm audit: zero findings).
 - Automatic per-main-push Windows/macOS graphical preview releases with SHA-derived immutable tags, exact-commit CI gate, independent concurrent releases and preserved history.
 - Deterministic source relationship map and bounded path/scope/Mermaid lookup with freshness CI gate.
 - Modular graph lifecycle and skill adapters, transport security/peer/state, trusted subprocesses, SSH profile/storage, GitHub contracts/session/REST, native frontend requests and Rust runtime construction; preserve existing interfaces.

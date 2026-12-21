@@ -42,3 +42,5 @@ Phase 10 extends github_tests on all three backend runners with real temporary G
 Phase 11 governance runs the source-map unit tests and `python scripts/code_map.py --check`. Source and generated indexes must be committed together. Existing cross-platform, browser, native sidecar, SSH, GitHub and optional media gates remain unchanged.
 
 Phase 12 gates each automatic unsigned preview on the exact main push head passing regression, governance and updater-signature verification, plus both installed-payload smoke checks and verified distribution assets. Separate SHA-scoped publication concurrency avoids replacing other commits’ pending jobs. The tag is deterministic per SHA; validation branches never publish.
+
+Frontend, preview package and protected signed candidate jobs fail on high/critical npm audit findings. Installer packaging also runs on pull requests against main, without publishing. The release-write gate still applies only to main pushes; signed candidate preparation remains protected and manual.
