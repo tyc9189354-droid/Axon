@@ -89,3 +89,5 @@ Owner requests automatic graphical installer releases for every verified main up
 ## ADR-021 — Complete signed macOS bundle
 
 A DMG is an installation disk image, not the Tauri updater archive. Build both app and dmg for protected macOS candidates; Windows retains NSIS. Before upload require a nonempty unique installer, updater payload and adjacent signature for the platform. The separate verifier still authenticates the exact bytes and signed version with minisign before staging; missing artifacts cannot produce a manifest. No change to release permissions, version policy, updater public key, or Apple notarization requirements.
+
+The Ubuntu-based verifier and media package-installation jobs use an explicit Ubuntu 24.04 LTS runner and its signed Ubuntu archive; unrelated third-party APT sources are excluded only for those commands. Strict APT error handling and executable presence checks prevent false success.

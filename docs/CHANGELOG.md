@@ -5,6 +5,7 @@ Not a product release log until the application is runnable and verified.
 ## Unreleased — 2026-12-20
 
 ### Fixed
+- Pin package installation jobs to Ubuntu 24.04 LTS; use the signed Ubuntu archive for Minisign/FFmpeg and fail immediately on package installation failure.
 - Protected macOS signing now builds both app and dmg, generating the signed updater archive alongside the graphical installer. Required platform artifact checks run before upload; missing, empty or duplicate payloads fail closed.
 
 ### Added

@@ -131,7 +131,7 @@ jobs:
 
   media:
     name: Optional media (offline generation and browser)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       AXON_MEDIA_ENABLED: 'true'
@@ -146,9 +146,12 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install FFmpeg and verify local speech support
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          # FFmpeg comes from the signed Ubuntu archive, not third-party mirrors.
+          apt_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${apt_sources[@]}" -o APT::Update::Error-Mode=any update
+          sudo apt-get "${apt_sources[@]}" install -y ffmpeg
           ffmpeg -hide_banner -filters | grep flite
           ffprobe -version
       - name: Install and build frontend
