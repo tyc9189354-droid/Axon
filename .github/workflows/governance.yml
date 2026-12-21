@@ -2,7 +2,7 @@ name: Governance checks
 
 on:
   push:
-    branches: [main, phase1-validation, phase2-validation, phase3-validation, phase4-validation, phase5-validation, ssh-validation, release-validation, updater-validation, github-validation, github-agent-validation]
+    branches: [main, phase1-validation, phase2-validation, phase3-validation, phase4-validation, phase5-validation, ssh-validation, release-validation, updater-validation, github-validation, github-agent-validation, modular-validation]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -20,3 +20,8 @@ jobs:
           persist-credentials: false
       - name: Validate governance
         run: python3 scripts/check_governance.py
+
+      - name: Verify source relationship index
+        run: |
+          python3 -m unittest discover -s scripts -p test_code_map.py
+          python3 scripts/code_map.py --check

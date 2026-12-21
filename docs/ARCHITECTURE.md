@@ -59,3 +59,7 @@ Phase 6 adds native first-launch setup independent of the agent graph. The prepa
 ## Phase 10 — GitHub Agent
 
 Explicit GitHub skill uses the desktop GitHub App session, dedicated full-history managed Git projects, and the existing graph's durable HITL. Structured operation schemas, fixed Git argv and fixed-origin REST are separated from model planning. No GitHub data enters cloud synthesis; bounded local-model repair/review calls are opt-in and use local-only mode. See [GITHUB.md](GITHUB.md) and ADR-018.
+
+## Phase 11 — source navigation
+
+Use the generated [file relationship index](FILE_RELATIONSHIPS.md) for module scopes, direct imports, declared IPC/HTTP/skill boundaries and targeted neighbor queries. Keep public compatibility facades while moving implementation by responsibility; model prompts and skills remain explicitly activated.

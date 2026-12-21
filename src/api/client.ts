@@ -1,7 +1,8 @@
 import { connection, isThreadId, parseEvent, parseSkills, parseSnapshot, safePath, pending, type PendingAction, type Skill, type Snapshot, type ServerEvent } from './protocol.ts'
 import type { GitHubAction } from './github.ts'
+import { sshRequest, githubRequest, fileRequest, type RequestContext } from './nativeRequests.ts'
 import type { LiveThread } from '../stores/liveModel.ts'
-import { cleanSSHAction, isSSHResultAction, parseSSHResult, parseSSHStatus, type SSHAction, type SSHStatus, type SSHResult } from './ssh.ts'
+import { isSSHResultAction, parseSSHResult, parseSSHStatus, type SSHAction, type SSHStatus, type SSHResult } from './ssh.ts'
 
 export type LinkStatus = 'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'error'
 type Config = ReturnType<typeof connection>
@@ -226,72 +227,21 @@ export class LocalClient {
     this.requestedCancel.add(id); this.offered.delete(id); this.consumed.add(id)
     return true
   }
-  // Dedicated authenticated, bounded native setup API. Never attach credentials
-  // to a URL or automatically replay a mutation on reconnect.
-  private async sshRequest(action?: SSHAction, signal?: AbortSignal): Promise<unknown> {
-    const c = this.config
-    if (!c || !this.ready || signal?.aborted) throw Error('SSH setup unavailable')
+  private requestContext(): RequestContext {
     const gen = this.generation
-    const payload = action ? cleanSSHAction(action) : undefined
-    const timeout = AbortSignal.timeout(payload ? 120000 : 45000)
-    const r = await this.fetcher(c.base_url + (payload ? '/api/ssh/action' : '/api/ssh/status'), {
-      method: payload ? 'POST' : 'GET',
-      headers: {Authorization: `Bearer ${c.session_token}`, ...(payload ? {'Content-Type':'application/json'} : {})},
-      body: payload ? JSON.stringify(payload) : undefined,
-      cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
-      signal: signal ? AbortSignal.any([signal,timeout]) : timeout,
-    })
-    if (!r.ok || gen !== this.generation || !this.ready || signal?.aborted) throw Error('SSH setup unavailable')
-    const text = await r.text()
-    if (text.length > 32768 || gen !== this.generation || !this.ready || signal?.aborted) throw Error('SSH setup unavailable')
-    return JSON.parse(text) as unknown
+    return {config:this.config,fetcher:this.fetcher,ready:()=>this.ready,current:()=>gen===this.generation}
   }
   async sshStatus(signal?: AbortSignal): Promise<SSHStatus> {
-    return parseSSHStatus(await this.sshRequest(undefined,signal))
+    return parseSSHStatus(await sshRequest(this.requestContext(),undefined,signal))
   }
   async sshAction(action: SSHAction, signal?: AbortSignal): Promise<SSHStatus | SSHResult> {
-    const raw = await this.sshRequest(action,signal)
+    const raw = await sshRequest(this.requestContext(),action,signal)
     return isSSHResultAction(action) ? parseSSHResult(raw) : parseSSHStatus(raw)
   }
   async githubAction(action: GitHubAction): Promise<unknown> {
-    const c=this.config
-    if(!c||!this.ready)throw Error('GitHub is unavailable while disconnected')
-    const gen=this.generation
-    const r=await this.fetcher(c.base_url+'/api/github/action',{
-      method:'POST',headers:{Authorization:`Bearer ${c.session_token}`,'Content-Type':'application/json'},
-      body:JSON.stringify(action),cache:'no-store',redirect:'error',credentials:'omit',
-      referrerPolicy:'no-referrer',signal:AbortSignal.timeout(95000)
-    })
-    if(gen!==this.generation||!this.ready)throw Error('Connection changed; inspect before retrying')
-    const t=await r.text()
-    if(t.length>600000)throw Error('GitHub response too large')
-    if(!r.ok) {
-      const d=JSON.parse(t) as {detail?:unknown}
-      throw Error(typeof d.detail==='string'?d.detail.slice(0,300):'GitHub request failed')
-    }
-    return JSON.parse(t) as unknown
+    return githubRequest(this.requestContext(),action)
   }
   async file(path: string, limit: number, signal?: AbortSignal): Promise<Blob> {
-    const c = this.config
-    if (!c || !this.ready || !safePath(path) || signal?.aborted) throw Error('File unavailable')
-    const gen = this.generation
-    const url = new URL(c.base_url + '/api/files')
-    url.searchParams.set('path',path); url.searchParams.set('token',c.session_token)
-    const r = await this.fetcher(url.href, {cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000)})
-    if (!r.ok || !r.body) throw Error('File unavailable')
-    const reader = r.body.getReader()
-    const chunks: Uint8Array<ArrayBuffer>[] = []
-    let size = 0
-    try {
-      while (true) {
-        const {done,value} = await reader.read()
-        if (done) break
-        size += value.byteLength
-        if (size > limit || gen !== this.generation || signal?.aborted) throw Error('File too large or disconnected')
-        chunks.push(new Uint8Array(value))
-      }
-    } finally { await reader.cancel().catch(() => {}); reader.releaseLock() }
-    if (gen !== this.generation || signal?.aborted) throw Error('Disconnected')
-    return new Blob(chunks,{type:'application/octet-stream'})
+    return fileRequest(this.requestContext(),path,limit,signal)
   }
 }

@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.responses import JSONResponse
 
-from app.api.transport import _require
+from app.api.access import _require
 from app.github.sync import GitHubSync, SyncError
 from app.security.paths import WorkspacePathError
 

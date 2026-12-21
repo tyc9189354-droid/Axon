@@ -14,7 +14,7 @@ import textwrap
 import unicodedata
 import wave
 
-from app.tools.code_tools import _run_trusted_python
+from app.security.process import _run_trusted_python
 
 MAX_VIDEO_BYTES = 32 * 1024 * 1024
 MAX_PROMPT_CHARS = 2000

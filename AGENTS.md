@@ -2,10 +2,16 @@
 
 ## Authority and scope
 
-- Read [docs/spec.md](docs/spec.md) before work; it is the authoritative v1.6 product contract. This guide governs development, not the application's runtime agents.
-- Read [architecture](docs/ARCHITECTURE.md), [task board](docs/TASKS.md), [decisions](docs/DECISIONS.md), and [CI plan](docs/CI.md) before claiming a task.
+- [docs/spec.md](docs/spec.md) is the authoritative v1.6 product contract. Before work, read its overview and relevant sections; read the full specification when changing cross-cutting contracts. This guide governs development, not the application's runtime agents.
+- Locate the relevant sections of [architecture](docs/ARCHITECTURE.md), [task board](docs/TASKS.md), [decisions](docs/DECISIONS.md), and [CI plan](docs/CI.md) before claiming a task. Avoid loading unrelated historical handoffs or whole files when a focused section is enough.
 - Do not silently change API contracts, the local-first/security rules, technology stack or spec. Document proposed changes in an ADR and obtain owner approval before implementation.
 - Never commit credentials, tokens, private user data, databases, downloaded models, local environments, generated media, or runtime workspace content.
+
+## Token-efficient code navigation
+
+- Start with [file relationships](docs/FILE_RELATIONSHIPS.md) for the architecture and scope names. Run `python scripts/code_map.py --scope backend/agents` (replace scope as needed), then `python scripts/code_map.py --path backend/app/agents/graph.py` (replace path). Inspect only the relevant module, its direct dependents and the targeted tests.
+- Use `--mermaid` with an exact path for a focused diagram. Do not feed the full [machine-readable graph](docs/code-map.json), all source, lockfiles or full logs to a model. The lookup is entirely local and bounded; expand `--limit` only when necessary.
+- Regenerate with `python scripts/code_map.py` after source changes, run `--check`, and commit the generated indexes. CI rejects stale maps. Static imports are not full runtime call graphs; see declared boundary labels and inspect actual callers for dynamic paths.
 
 ## Roles and ownership
 

@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.responses import JSONResponse
 from typing import Literal
 
-from app.api.transport import _require
+from app.api.access import _require
 
 Action = Literal["initialize", "enable_github", "test_github", "save_remote",
                  "test_remote", "finish", "open_github", "open_server_settings"]

@@ -7,12 +7,9 @@ are persisted; the checkpoint is the reconnect source of truth.
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import json
-import logging
 from pathlib import Path
-import stat
 from uuid import UUID
 
 import aiosqlite
@@ -23,177 +20,12 @@ from starlette.responses import FileResponse, JSONResponse
 from starlette.websockets import WebSocketDisconnect
 
 from app.protocol import CLIENT_MESSAGE_ADAPTER, CancelRequest, HitlResponse, RunRequest, ServerEvent
-from app.security import is_allowed_origin, resolve_workspace_path, verify_bearer_token, verify_session_token
+from app.api.access import QueryRedactor, _origin_ok, _query_token, _bearer, _require, _thread_id, safe_file
+from app.api.transport_peer import Peer
+from app.api.transport_state import _public_state, _unique_fields
 from app.memory.audit import action_digest
 
 _MAX_FRAME = 64 * 1024
-_MAX_QUEUE = 128
-_AREAS = {"documents", "projects", "media_outputs"}
-_DENIED_SUFFIXES = (".sqlite", ".sqlite3", ".db", ".sqlite-wal", ".sqlite-shm", ".sqlite3-wal", ".sqlite3-shm",
-                    ".db-wal", ".db-shm", ".pem", ".key", ".p12", ".pfx", ".lance")
-_DENIED_NAMES = {"axon.sqlite", "credentials", "credentials.json", "secrets.json", "id_rsa", "id_ed25519"}
-
-
-class QueryRedactor(logging.Filter):
-    """Uvicorn logs query strings, even on accepted WebSocket handshakes.
-
-    Strip the entire query for protected paths before any handler sees it,
-    including unusual percent encodings and invalid tokens.
-    """
-    @staticmethod
-    def _redact(value):
-        if isinstance(value, str):
-            import re
-            return re.sub(r"(/[^\s\"']*?\?)[^\s\"']*", r"\1[redacted]", value)
-        return value
-
-    def filter(self, record):
-        record.msg = self._redact(record.msg)
-        if isinstance(record.args, tuple):
-            record.args = tuple(self._redact(a) for a in record.args)
-        elif isinstance(record.args, dict):
-            record.args = {k: self._redact(v) for k, v in record.args.items()}
-        return True
-
-
-def _origin_ok(connection) -> bool:
-    values = connection.headers.getlist("origin")
-    return not values or (len(values) == 1 and is_allowed_origin(values[0]))
-
-
-def _query_token(connection, expected) -> bool:
-    tokens = connection.query_params.getlist("token")
-    return len(tokens) == 1 and verify_session_token(tokens[0], expected)
-
-
-def _bearer(request, expected) -> bool:
-    values = request.headers.getlist("authorization")
-    return len(values) == 1 and verify_bearer_token(values[0], expected)
-
-
-def _require(request: Request, *, query: bool = False) -> None:
-    if not _origin_ok(request):
-        raise HTTPException(403, "Origin is not allowed.")
-    if not (_query_token(request, request.app.state.session_token) if query else
-            _bearer(request, request.app.state.session_token)):
-        raise HTTPException(401, "A valid session token is required.",
-                            headers={"WWW-Authenticate": "Bearer"})
-
-
-def _thread_id(value: str) -> str:
-    normalized = str(UUID(value))
-    if normalized != value:
-        raise ValueError("Noncanonical thread UUID")
-    return normalized
-
-
-def safe_file(root: Path, database: Path, relative: str) -> Path:
-    """Expose only ordinary workspace content, not caches/credentials/checkpoint.
-
-    Deny symlinks and multi-link files even inside permitted directories. The
-    local workspace must be trusted against concurrent filesystem races: the
-    native FileResponse does not atomically retain an open descriptor.
-    """
-    if len(relative) > 1024:
-        raise ValueError("Invalid file path")
-    parts = [p for p in relative.split("/") if p not in ("", ".")]
-    if len(parts) < 2 or parts[0] not in _AREAS:
-        raise ValueError("Not an exposed workspace area")
-    for part in parts:
-        name = part.casefold()
-        if name.startswith(".") or name in _DENIED_NAMES or name.endswith(_DENIED_SUFFIXES):
-            raise ValueError("Private file path")
-    target = resolve_workspace_path(root, relative, require_exists=True)
-    lexical = root
-    for part in parts:
-        lexical /= part
-        if lexical.is_symlink() or lexical.is_junction():
-            raise ValueError("Linked paths are not served")
-    if not target.is_relative_to(root / parts[0]) or target != lexical:
-        raise ValueError("Invalid exposed file path")
-    if target in (database, Path(str(database) + "-wal"), Path(str(database) + "-shm"),
-                  Path(str(database) + "-journal")):
-        raise ValueError("Internal database")
-    info = target.stat()
-    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-        raise ValueError("Not a regular unlinked file")
-    return target
-
-
-def _public_state(state: dict, seq_id: int) -> dict:
-    """Do not serialize provider metadata, exception objects or hidden state."""
-    keys = ("thread_id", "active_skills", "task_plan", "current_agent", "artifacts",
-            "iteration_count", "coder_retry_count", "error_context", "pending_action",
-            "status", "mode", "final_answer")
-    result = {key: state[key] for key in keys if key in state}
-    messages = []
-    for message in state.get("messages", []):
-        if isinstance(message, dict):
-            role, content = message.get("role"), message.get("content")
-        else:
-            kind = getattr(message, "type", "")
-            role = {"human": "user", "ai": "assistant", "system": "system"}.get(kind)
-            content = getattr(message, "content", None)
-        if role in ("user", "assistant", "system") and isinstance(content, str):
-            messages.append({"role": role, "content": content})
-    result["messages"] = messages
-    result["seq_id"] = seq_id
-    return result
-
-
-def _unique_fields(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError("Duplicate JSON property")
-        result[key] = value
-    return result
-
-
-@dataclass(eq=False)
-class Peer:
-    socket: WebSocket
-    queue: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(maxsize=_MAX_QUEUE))
-    # A socket can expose exactly one identity / thread for approval, even if
-    # the action was cancelled. A later identity requires a fresh connection.
-    offered: dict[str, tuple[str, str]] = field(default_factory=dict)
-    consumed: set[str] = field(default_factory=set)
-    overflow: bool = False
-
-    def enqueue(self, event: dict) -> None:
-        if self.overflow:
-            return
-        try:
-            self.queue.put_nowait(event)
-        except asyncio.QueueFull:
-            self.overflow = True
-            while not self.queue.empty():
-                self.queue.get_nowait()
-            self.queue.put_nowait(None)
-
-    async def writer(self):
-        while True:
-            event = await self.queue.get()
-            if event is None:
-                await self.socket.close(code=1013)
-                return
-            thread = event["thread_id"]
-            identity = None
-            if event["event_type"] == "hitl_required":
-                action = event["payload"].get("pending_action")
-                if not isinstance(action, dict) or not isinstance(action.get("action_id"), str):
-                    continue
-                identity = (action["action_id"], action_digest(action))
-                if thread in self.offered and (self.offered[thread] != identity or thread in self.consumed):
-                    # No action_id on v1.6 client message: old frames must not
-                    # gain an approval capability for a different action.
-                    await self.socket.close(code=1008)
-                    return
-            await self.socket.send_json(event)
-            if identity is not None:
-                self.offered[thread] = identity
-
-
 class Transport:
     def __init__(self, graph, conn: aiosqlite.Connection, root: Path, database: Path):
         self.graph = graph

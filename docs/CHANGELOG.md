@@ -5,6 +5,8 @@ Not a product release log until the application is runnable and verified.
 ## Unreleased — 2026-12-20
 
 ### Added
+- Deterministic source relationship map and bounded path/scope/Mermaid lookup with freshness CI gate.
+- Modular graph lifecycle and skill adapters, transport security/peer/state, trusted subprocesses, SSH profile/storage, GitHub contracts/session/REST, native frontend requests and Rust runtime construction; preserve existing interfaces.
 - Explicit desktop GitHub Agent with full-history managed Git worktrees, branches, diff and conflict resolution, PR creation/review, Actions diagnostics/rerun and local-only approved source repair; installed Git required for Git worktrees.
 - Desktop GitHub direct selected-file pull and atomic multi-file commit upload using GitHub App device authorization and exact transfer review; no local Git CLI or token exposure to the renderer. Live GitHub App setup remains owner-controlled.
 - Guarded Tauri signed-updater preparation, explicit user consent, owner-only signing setup helper and candidate workflow; unsigned previews keep updates disabled.

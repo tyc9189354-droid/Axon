@@ -7,22 +7,19 @@ The caller must supply a trusted, per-user app data directory outside workspace.
 from __future__ import annotations
 
 import asyncio
-import base64
-import binascii
 import hashlib
-import ipaddress
 import json
 import logging
 import os
 from pathlib import Path
 import re
-import stat
-import struct
 import subprocess
 import sys
 from uuid import uuid4
 
-from app.tools.code_tools import _drain, _ProcessResult
+from app.security.process import _drain, _ProcessResult
+from app.ssh.profile import SSHSetupError, _host, _profile, _public_key
+from app.ssh.storage import _MAX_FILE, _REPARSE, _safe_stat, _verify_posix, _read, _write_new, _write_replace
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ed25519
 
@@ -30,19 +27,10 @@ GITHUB_HOST = "github.com"
 GITHUB_HOST_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
 GITHUB_FINGERPRINT = "SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU"
 _REMOTE_OK = "AXON_SSH_OK"
-_MAX_FILE = 8192
 _MANAGED_CONFIG = "# Axon-managed SSH configuration v1\n"
 _MANAGED_HOSTS = "# Axon-managed host keys v1\n"
-_REPARSE = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
-_USER_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}\Z")
-_HOST_LABEL_RE = re.compile(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\Z")
-_KEY_RE = re.compile(r"ssh-ed25519 ([A-Za-z0-9+/]+={0,2})(?: [^\r\n\x00-\x1f\x7f]{1,200})?\Z")
 _logger = logging.getLogger(__name__)
 _NATIVE_OUTPUT_LIMIT = 64 * 1024
-
-
-class SSHSetupError(ValueError):
-    """Sanitized onboarding errors, never including keys, paths or raw output."""
 
 
 def _platform() -> str:
@@ -66,120 +54,6 @@ def _trusted_executable(name: str) -> Path | None:
         except OSError:
             continue
     return None
-
-
-def _host(value: str) -> str:
-    if not isinstance(value, str) or not 1 <= len(value) <= 253 or "%" in value:
-        raise SSHSetupError("Invalid remote host.")
-    try:
-        return str(ipaddress.ip_address(value))
-    except ValueError:
-        if all(_HOST_LABEL_RE.fullmatch(part) for part in value.split(".")):
-            return value.lower()
-        raise SSHSetupError("Invalid remote host.") from None
-
-
-def _public_key(value: str) -> tuple[str, str]:
-    # A canonical OpenSSH Ed25519 public blob contains exactly two bstrings:
-    # the 11-byte algorithm and the 32-byte public key. No authorized_keys
-    # options, host aliases, comments containing commands or other algorithms.
-    if not isinstance(value, str) or len(value) > 512:
-        raise SSHSetupError("An Ed25519 public key is required.")
-    match = _KEY_RE.fullmatch(value.strip(" \t\r\n"))
-    if not match:
-        raise SSHSetupError("An Ed25519 public key is required.")
-    try:
-        raw = base64.b64decode(match.group(1), validate=True)
-    except (ValueError, binascii.Error):
-        raise SSHSetupError("An Ed25519 public key is required.") from None
-    if len(raw) != 51 or raw[:15] != struct.pack(">I", 11) + b"ssh-ed25519" or raw[15:19] != struct.pack(">I", 32):
-        raise SSHSetupError("An Ed25519 public key is required.")
-    key = "ssh-ed25519 " + base64.b64encode(raw).decode("ascii")
-    fingerprint = "SHA256:" + base64.b64encode(hashlib.sha256(raw).digest()).decode("ascii").rstrip("=")
-    return key, fingerprint
-
-
-def _profile(host: str, user: str, port: int, host_key: str, fingerprint: str) -> dict:
-    host = _host(host)
-    if host in {"github.com", "ssh.github.com"}:
-        raise SSHSetupError("Use the separately opt-in GitHub setup for GitHub.")
-    if not isinstance(user, str) or not _USER_RE.fullmatch(user):
-        raise SSHSetupError("Invalid remote account name.")
-    if type(port) is not int or not 1 <= port <= 65535:
-        raise SSHSetupError("Invalid SSH port.")
-    key, expected = _public_key(host_key)
-    if not isinstance(fingerprint, str) or fingerprint != expected:
-        raise SSHSetupError("Host key fingerprint does not match the supplied verified fingerprint.")
-    return {"host": host, "user": user, "port": port, "host_key": key, "fingerprint": expected}
-
-
-def _safe_stat(path: Path, directory: bool = False) -> os.stat_result | None:
-    try:
-        result = path.lstat()
-    except FileNotFoundError:
-        return None
-    except OSError:
-        raise SSHSetupError("SSH onboarding storage is inaccessible.") from None
-    if (
-        stat.S_ISLNK(result.st_mode)
-        or getattr(result, "st_file_attributes", 0) & _REPARSE
-        or (not stat.S_ISDIR(result.st_mode) if directory else
-            not stat.S_ISREG(result.st_mode) or result.st_nlink != 1)
-    ):
-        raise SSHSetupError("SSH onboarding storage contains an unsafe file or link.")
-    return result
-
-
-def _verify_posix(info: os.stat_result, private: bool) -> None:
-    if os.name != "nt":
-        if info.st_uid != os.getuid() or (private and info.st_mode & 0o077):
-            raise SSHSetupError("SSH onboarding storage must be owned and accessible only by this user.")
-
-
-def _read(path: Path, *, private: bool = True) -> str | None:
-    st = _safe_stat(path)
-    if st is None:
-        return None
-    _verify_posix(st, private)
-    if st.st_size > _MAX_FILE:
-        raise SSHSetupError("SSH onboarding storage exceeds the size limit.")
-    try:
-        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0)
-        with os.fdopen(os.open(path, flags), "rb") as stream:
-            opened = os.fstat(stream.fileno())
-            if (opened.st_dev, opened.st_ino) != (st.st_dev, st.st_ino) or not stat.S_ISREG(opened.st_mode) or opened.st_nlink != 1:
-                raise SSHSetupError("SSH onboarding storage changed during verification.")
-            data = stream.read(_MAX_FILE + 1)
-        if len(data) > _MAX_FILE:
-            raise SSHSetupError("SSH onboarding storage exceeds the size limit.")
-        return data.decode("utf-8")
-    except (OSError, UnicodeError):
-        raise SSHSetupError("SSH onboarding storage could not be read.") from None
-
-
-def _write_new(path: Path, content: str) -> None:
-    try:
-        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
-        with os.fdopen(os.open(path, flags, 0o600), "wb") as stream:
-            stream.write(content.encode("utf-8"))
-    except OSError:
-        raise SSHSetupError("SSH onboarding storage could not be created.") from None
-
-
-def _write_replace(root: Path, name: str, content: str) -> None:
-    destination = root / name
-    previous = _safe_stat(destination)
-    if previous is not None:
-        _verify_posix(previous, True)
-    temporary = root / ("state-" + uuid4().hex)
-    _write_new(temporary, content)
-    try:
-        _safe_stat(destination)
-        temporary.replace(destination)
-    except OSError:
-        raise SSHSetupError("SSH onboarding settings could not be saved.") from None
-    finally:
-        temporary.unlink(missing_ok=True)
 
 
 async def _server_status() -> str:

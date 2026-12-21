@@ -14,9 +14,9 @@ import subprocess
 import tempfile
 import sys
 
-from app.github.sync import SyncError, branch_name, safe_path
+from app.github.contracts import SyncError, branch_name, safe_path
 from app.security.paths import resolve_workspace_path
-from app.tools.code_tools import _WindowsJob, _BOOTSTRAP
+from app.security.process import _WindowsJob, _BOOTSTRAP
 
 LIMIT = 2 * 1024 * 1024
 FILE_LIMIT = 64 * 1024 * 1024

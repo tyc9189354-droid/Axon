@@ -57,7 +57,7 @@ class ShellConfigTests(unittest.TestCase):
     def test_ipc_and_trusted_child_contract(self):
         source = (ROOT / "src/main.rs").read_text()
         build = (ROOT / "build.rs").read_text()
-        sidecar = (ROOT / "src/sidecar.rs").read_text()
+        sidecar = ((ROOT / "src/sidecar.rs").read_text() + (ROOT / "src/sidecar/runtime.rs").read_text())
         self.assertIn('generate_handler![backend_connection, updater::check_update, updater::install_update]', source)
         self.assertIn('window.label() != "main"', source)
         self.assertIn('WindowEvent::CloseRequested', source)
@@ -76,7 +76,7 @@ class ShellConfigTests(unittest.TestCase):
         self.assertTrue(installer["bundle"]["active"])
         self.assertEqual(installer["bundle"]["resources"], {"installer-runtime/": "installer-runtime/"})
         self.assertEqual(installer["bundle"]["windows"]["nsis"]["installMode"], "currentUser")
-        source = (ROOT / "src/sidecar.rs").read_text()
+        source = ((ROOT / "src/sidecar.rs").read_text() + (ROOT / "src/sidecar/runtime.rs").read_text())
         self.assertIn("packaged_command(&package, data)?", source)
         self.assertIn("packaged runtime missing", source)
         self.assertIn('env("AXON_DESKTOP_DATA_DIR", data)', source)
