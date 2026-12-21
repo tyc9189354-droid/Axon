@@ -316,12 +316,18 @@ class FastEmbedder:
 
     def _get(self):
         if self._model is None:
+            local_only = os.environ.get("AXON_EMBED_ALLOW_DOWNLOAD") != "1"
+            # With an empty explicit cache no local model can be loaded. Avoid
+            # expensive native imports/initialization on first offline launch.
+            # Existing nonempty caches continue through FastEmbed's validation.
+            if local_only and (not self.cache_dir.is_dir() or not any(self.cache_dir.iterdir())):
+                raise RetrievalUnavailable("Local embedding model is not cached.")
             from fastembed import TextEmbedding
 
             self._model = TextEmbedding(
                 model_name=EMBEDDING_MODEL, cache_dir=str(self.cache_dir),
                 providers=["CPUExecutionProvider"], cuda=False, threads=2,
-                local_files_only=os.environ.get("AXON_EMBED_ALLOW_DOWNLOAD") != "1",
+                local_files_only=local_only,
             )
         return self._model
 

@@ -29,16 +29,37 @@ PROMPT = "Summarize the Phase 13 fixture."
 # No package installation is needed. Explicit local Reader source + gemini_only
 # yields an extractive result without invoking a model (see ReaderService).
 _WS_CLIENT = """
-import json, os, sys
+import json, os, sys, time
 sys.path.insert(0, sys.argv[1])
-from websockets.sync.client import connect
-with connect(os.environ["AXON_SMOKE_WS"], proxy=None, open_timeout=5, close_timeout=2) as ws:
-    ws.send(os.environ["AXON_SMOKE_REQUEST"])
-    while True:
-        event = json.loads(ws.recv(timeout=30))
-        if event["event_type"] in ("done", "error", "cancelled", "hitl_required"):
-            raise SystemExit(0 if event["event_type"] == "done" and event["payload"].get("status") == "completed" else 1)
+try:
+    from websockets.sync.client import connect
+    deadline = time.monotonic() + 90
+    with connect(os.environ["AXON_SMOKE_WS"], proxy=None, open_timeout=10, close_timeout=2) as ws:
+        ws.send(os.environ["AXON_SMOKE_REQUEST"])
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError()
+            event = json.loads(ws.recv(timeout=remaining))
+            kind = event["event_type"]
+            if kind == "done":
+                raise SystemExit(0 if event["payload"].get("status") == "completed" else 12)
+            if kind in ("error", "cancelled", "hitl_required"):
+                raise SystemExit({"error": 13, "cancelled": 14, "hitl_required": 15}[kind])
+except TimeoutError:
+    raise SystemExit(10)
+except Exception:
+    # No raw exception messages, URLs, credentials, or event payloads.
+    raise SystemExit(11)
 """
+_WS_FAILURE = {
+    10: "deadline", 11: "transport_or_import", 12: "unexpected_done_status",
+    13: "error_event", 14: "cancelled_event", 15: "approval_event",
+}
+_SAFE_STATES = {"running", "completed", "failed", "cancelled", "rejected", "awaiting_approval"}
+_SAFE_READER_EVENTS = {"reader_ingest", "reader_retrieval", "reader", "supervisor"}
+_SAFE_OUTCOMES = {"started", "completed", "failed", "vector", "lexical_fallback",
+                  "explicit_reader", "invalid_or_unavailable"}
 
 
 def require(value, message: str) -> None:
@@ -114,11 +135,31 @@ class RuntimeSession:
             "action": "run", "thread_id": thread_id, "prompt": PROMPT,
             "mode": "gemini_only", "active_skills": [], "attachments": [SOURCE],
         })
-        result = subprocess.run([str(executable), "-I", "-B", "-c", _WS_CLIENT,
-                                 str(self.stage / "packages")], env=env, cwd=self.root,
-                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                stderr=subprocess.DEVNULL, timeout=60)
-        require(result.returncode == 0, "Offline installed Reader did not complete.")
+        try:
+            result = subprocess.run([str(executable), "-I", "-B", "-c", _WS_CLIENT,
+                                     str(self.stage / "packages")], env=env, cwd=self.root,
+                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                    stderr=subprocess.DEVNULL, timeout=110)
+            failure = _WS_FAILURE.get(result.returncode, "client_exit") if result.returncode else None
+        except subprocess.TimeoutExpired:
+            failure = "client_process_deadline"
+        if failure is not None:
+            # Limit diagnostics to a fixed category and allowlisted checkpoint/
+            # audit labels. Never print user text, event bodies or credentials.
+            status = "unavailable"
+            stages = []
+            try:
+                observed = self.state(thread_id).get("status")
+                if isinstance(observed, str) and observed in _SAFE_STATES:
+                    status = observed
+                with sqlite3.connect(self.root / "data" / "workspace" / "axon.sqlite", timeout=2) as db:
+                    stages = [event + ":" + outcome for event, outcome in db.execute(
+                        "SELECT event,outcome FROM axon_audit WHERE thread_id=? ORDER BY id DESC LIMIT 12",
+                        (thread_id,)) if event in _SAFE_READER_EVENTS and outcome in _SAFE_OUTCOMES]
+            except Exception:
+                pass
+            raise RuntimeError(f"Offline installed Reader did not complete ({failure}, state={status}, "
+                               f"stages={','.join(reversed(stages)) or 'unavailable'}).")
         state = self.state(thread_id)
         require(state["status"] == "completed" and len(state["artifacts"]) == 1,
                 "Installed Reader did not persist a complete checkpoint and artifact.")

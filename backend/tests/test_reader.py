@@ -196,6 +196,22 @@ def test_fastembed_constructor_cpu_and_lazy(monkeypatch, workspace):
     assert calls[0]["cuda"] is False and calls[0]["local_files_only"] is True
 
 
+def test_fastembed_empty_offline_cache_does_not_initialize_native_model(monkeypatch, tmp_path):
+    import fastembed
+
+    def forbidden(**kwargs):
+        pytest.fail("empty offline cache must not initialize embedding model")
+
+    monkeypatch.setattr(fastembed, "TextEmbedding", forbidden)
+    monkeypatch.setenv("AXON_EMBED_ALLOW_DOWNLOAD", "0")
+    cache = tmp_path / "missing-cache"
+    with pytest.raises(docs.RetrievalUnavailable):
+        docs.FastEmbedder(cache)._get()
+    cache.mkdir()
+    with pytest.raises(docs.RetrievalUnavailable):
+        docs.FastEmbedder(cache)._get()
+
+
 @pytest.mark.asyncio
 async def test_reader_real_lancedb_offline(workspace):
     first = workspace / "documents" / "fruit.txt"
