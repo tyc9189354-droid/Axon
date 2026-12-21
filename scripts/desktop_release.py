@@ -1,7 +1,8 @@
 """Release only tested Windows x64 + macOS arm64 preview binaries from main.
 
-A new explicit version marker requests publication. Never overwrite a release,
-publish from a validation branch, or release before the exact SHA's checks.
+Every verified main push has its own immutable SHA-derived preview tag.
+Never overwrite a release, publish from a validation branch, or release
+before the exact SHA's checks.
 """
 from __future__ import annotations
 
@@ -20,12 +21,17 @@ ASSETS = {"Axon-windows-x64": ("*.exe", "Axon-windows-x64.exe"),
           "Axon-macos-arm64": ("*.dmg", "Axon-macos-arm64.dmg")}
 
 
-def release_tag():
-    tag = json.loads((ROOT / "release/preview.json").read_text())["tag"]
+def release_tag(sha):
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise ValueError("Invalid source SHA")
+    policy = json.loads((ROOT / "release/preview.json").read_text())
+    if policy != {"strategy": "commit-sha"}:
+        raise ValueError("Expected automatic commit-SHA preview policy")
     version = json.loads((ROOT / "src-tauri/tauri.conf.json").read_text())["version"]
-    if not isinstance(tag, str) or not re.fullmatch(r"v" + re.escape(version) + r"-preview\.[1-9][0-9]*", tag):
-        raise ValueError("Explicit preview tag must match native app version")
-    return tag
+    if not isinstance(version, str) or not re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", version):
+        raise ValueError("Native app version must be a stable SemVer base")
+    # Prefix with g so even an all-numeric SHA is a legal SemVer identifier.
+    return f"v{version}-preview.g{sha}"
 
 
 def digest(path):
@@ -47,7 +53,6 @@ def validate_binary(path, name):
 
 
 def prepare(source, destination):
-    release_tag()
     if destination.exists():
         raise FileExistsError("Release staging already exists")
     destination.mkdir()
@@ -71,13 +76,13 @@ def checked_api(path):
 
 
 def wait_for_checks(repo, sha):
-    deadline = time.monotonic() + 480
-    required = ("phase1.yml", "governance.yml")
+    deadline = time.monotonic() + 25 * 60
+    required = ("phase1.yml", "governance.yml", "updater-signature-check.yml")
     while True:
         states = []
         for workflow in required:
             data = checked_api(f"repos/{repo}/actions/workflows/{workflow}/runs?head_sha={sha}&branch=main&event=push&per_page=20")
-            runs = [r for r in data["workflow_runs"] if r["head_sha"] == sha and r["head_branch"] == "main"]
+            runs = [r for r in data["workflow_runs"] if r["head_sha"] == sha and r["head_branch"] == "main" and r["event"] == "push"]
             run = max(runs, key=lambda r: r["id"], default=None)
             if run is not None and run["status"] == "completed" and run["conclusion"] != "success":
                 raise RuntimeError(f"Required check failed: {workflow}")
@@ -90,23 +95,27 @@ def wait_for_checks(repo, sha):
 
 
 def publish(directory):
-    tag = release_tag()
     repo, sha = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_SHA"]
     if os.environ.get("GITHUB_REF") != "refs/heads/main" or os.environ.get("GITHUB_EVENT_NAME") != "push":
         raise RuntimeError("Releases only from main push")
-    if not re.fullmatch(r"[0-9a-f]{40}", sha):
-        raise ValueError("Invalid source SHA")
+    tag = release_tag(sha)
     names = [name for _, name in ASSETS.values()]
     for name in names:
         validate_binary(directory / name, name)
     sums = "\n".join(f"{digest(directory / name)}  {name}" for name in names) + "\n"
     if (directory / "SHA256SUMS.txt").read_text(encoding="ascii") != sums:
         raise ValueError("Artifact digest mismatch")
-    existing = gh("release", "view", tag, "--repo", repo, "--json", "isDraft,isPrerelease", check=False)
+    existing = gh("release", "view", tag, "--repo", repo, "--json", "isDraft,isPrerelease,assets", check=False)
     if existing.returncode == 0:
-        if json.loads(existing.stdout)["isDraft"]:
-            raise RuntimeError("Existing draft requires maintainer review")
-        print("Preview tag already released; change release/preview.json for a new release.")
+        info = json.loads(existing.stdout)
+        if info["isDraft"]:
+            raise RuntimeError("Existing draft requires maintainer review; never overwrite assets")
+        ref = checked_api(f"repos/{repo}/git/ref/tags/{tag}")["object"]
+        if (ref.get("type") != "commit" or ref.get("sha") != sha
+                or not info["isPrerelease"]
+                or {asset["name"] for asset in info["assets"]} != set(names + ["SHA256SUMS.txt"])):
+            raise RuntimeError("Existing release does not match source commit or expected preview assets")
+        print(f"Verified preview {tag} already exists; preserving original assets.")
         return
     # Prevent attachment to an existing unrelated tag. The API error must be
     # an actual not-found result; any other error fails closed.
@@ -114,10 +123,15 @@ def publish(directory):
     if ref.returncode == 0 or "HTTP 404" not in ref.stderr:
         raise RuntimeError("Preview tag exists or could not be checked")
     wait_for_checks(repo, sha)
-    # Do not publish a stale candidate if main changed while CI ran.
-    if checked_api(f"repos/{repo}/git/ref/heads/main")["object"]["sha"] != sha:
-        raise RuntimeError("Main advanced during release verification")
-    notes = """Unsigned desktop preview for Windows x64 and macOS 14+ Apple Silicon.
+    # Main may have advanced while CI ran. Permit exact tested ancestors, but
+    # never publish a commit that was removed from main's history.
+    comparison = checked_api(f"repos/{repo}/compare/{sha}...main")
+    if (comparison.get("status") not in {"identical", "ahead"}
+            or comparison.get("merge_base_commit", {}).get("sha") != sha):
+        raise RuntimeError("Source commit is no longer in main history")
+    notes = f"""Source commit: {sha}. Release identity: {tag}.
+
+Unsigned desktop preview for Windows x64 and macOS 14+ Apple Silicon.
 
 Download the .exe or .dmg below and use the graphical installer. No Python, Node.js, Rust, uv, or terminal commands are needed. On Windows, WebView2 may be installed by the setup program; macOS users drag Axon into Applications. SSH initialization is local, GitHub is optional, and enabling an inbound SSH server remains an OS-authorized action.
 

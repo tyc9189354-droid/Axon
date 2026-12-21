@@ -30,7 +30,8 @@ Statuses: READY (dependencies done, unclaimed), TODO (not ready), ACTIVE (claime
 | AX-080 | 8 | TODO | Desktop/Security | AX-071 | Signed updater, key provisioning, signed upgrade and tamper rejection tests |
 | AX-090 | 9 | REVIEW | Desktop/Backend/Frontend | AX-062 | Desktop GitHub App device login and bounded user-approved file pull and atomic commit upload |
 | AX-100 | 10 | REVIEW | Lead/Backend/Frontend | AX-062 | Explicit GitHub skill, full-history managed Git, branches/conflicts, PR and Actions, approved local source repair |
-| AX-110 | 11 | REVIEW | Lead | AX-062 | Behavior-preserving module extraction, deterministic source dependency map, bounded navigation, stale-index CI gate |
+| AX-110 | 11 | DONE | Lead | AX-062 | Behavior-preserving module extraction, deterministic source dependency map, bounded navigation, stale-index CI gate |
+| AX-120 | 12 | REVIEW | Lead | AX-070 | Automatic per-main-SHA graphical preview release, exact checks, historical assets and replay protection |
 
 ## Handoff log template
 
@@ -132,3 +133,7 @@ Phase 10 remote candidate 6f0225fa3fc68770fa49cce8b869ad9b6e1665c9 exposed a leg
 Phase 11 claim: owner requests code modularization and token-efficient file relationship graph, then verified main integration. Baseline github-agent-validation c45e26de07db4a107e21f7789de08c0e2f1e9693 passed both regression and governance workflows (nine jobs). Lead/session owns targeted backend graph, transport, SSH, trusted processes, GitHub session/skill, frontend native requests, Rust sidecar runtime, related tests, mapping scripts and documentation. Preserve public interfaces and workflow/security semantics. Candidate branch modular-validation.
 
 Phase 11 local validation: backend/SSH/GitHub 237 passed + 158 subtests, one Windows ACL skip on Linux; optional media 25/25 offline tool/graph tests passed; frontend 23/23 and production build passed (existing bundle-size warning); 15 desktop static/release/updater tests, four source-map tests, map freshness and governance passed. Actual local browser run was blocked at launch because the reset environment lacked the Chromium executable; use the required remote browser and native lifecycle gates. The first transport extraction omitted the UUID import; fixed it before the clean full local rerun. Existing specification and wire contract unchanged. Main remains gated on the corrected candidate's nine remote CI jobs.
+
+Phase 11 integrated: main d6f669fcfef423c46cb8a18a146f8ac8201f1701; all nine required candidate jobs passed ([regression](https://github.com/tyc9189354-droid/Axon/actions/runs/50705142150), [governance](https://github.com/tyc9189354-droid/Axon/actions/runs/50705142109)).
+
+Phase 12 AX-120 claim: baseline main d6f669fcfef423c46cb8a18a146f8ac8201f1701; Lead/session owns release policy, desktop release script/tests, workflow triggers, governance/docs and regenerated source map. Candidate release-auto-validation. Local desktop static/release/updater suite 20/20 passed including nine release tests; native and remote release evidence pending. Existing v0.1.0-preview.1 must remain unchanged.

@@ -1,6 +1,13 @@
 # Production desktop release checklist
 
-The main branch publishes only an **unsigned prerelease** using its explicit release/preview.json marker and exact-SHA CI checks. The separate signed-desktop workflow builds update candidates but cannot publish a stable release. Do not promote the preview tag or use an unsigned manifest as a production update.
+The main branch publishes only an **unsigned prerelease** automatically for every verified main push head using its commit-SHA release/preview.json policy and exact-SHA CI checks. The separate signed-desktop workflow builds update candidates but cannot publish a stable release. Do not promote the preview tag or use an unsigned manifest as a production update.
+
+## Automatic preview publication
+
+- Every main push builds both native installers, verifies their installed payloads, packages both assets with SHA-256 checksums, and waits for the same commit’s main-push regression, governance and updater-signature test workflows.
+- Release tags use the stable native base SemVer plus `-preview.g` and the full Git SHA. Retrying a successful release does not replace its assets. Each eligible commit has a distinct release; the original v0.1.0-preview.1 remains available. The native application version is not incremented for these unsigned previews.
+- Concurrent distinct main commits publish independently if each remains in main history; a removed commit, missing/failed check, unrelated tag, or conflicting draft blocks publication. A failed publication can be rerun after resolving the cause. An incomplete draft requires manual inspection.
+- Download the latest available preview from [GitHub Releases](https://github.com/tyc9189354-droid/Axon/releases); prereleases are not advertised as latest stable or served as automatic updates.
 
 ## Owner prerequisites (three independent trust mechanisms)
 

@@ -40,3 +40,5 @@ Run local checks, review diffs and integrate through a PR or authorized checked 
 Phase 10 extends github_tests on all three backend runners with real temporary Git bare repositories, branch/commit/push/merge conflicts, validation and one-shot graph approval against mocked GitHub PR/Actions APIs. Browser github_e2e checks explicit natural-language activation and rejection/approval through production frontend. No real GitHub access or model-provider calls are made.
 
 Phase 11 governance runs the source-map unit tests and `python scripts/code_map.py --check`. Source and generated indexes must be committed together. Existing cross-platform, browser, native sidecar, SSH, GitHub and optional media gates remain unchanged.
+
+Phase 12 gates each automatic unsigned preview on the exact main push head passing regression, governance and updater-signature verification, plus both installed-payload smoke checks and verified distribution assets. Separate SHA-scoped publication concurrency avoids replacing other commits’ pending jobs. The tag is deterministic per SHA; validation branches never publish.

@@ -2,7 +2,7 @@ name: Axon desktop installers
 
 on:
   push:
-    branches: [main, installer-validation, release-validation]
+    branches: [main, installer-validation, release-validation, release-auto-validation]
   workflow_dispatch:
 
 permissions:
@@ -103,16 +103,16 @@ jobs:
           compression-level: 0
 
   publish-preview:
-    name: Publish approved preview from main
+    name: Publish immutable preview from main
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: distribution
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
     permissions:
       contents: write
       actions: read
     concurrency:
-      group: axon-desktop-release
+      group: axon-desktop-release-${{ github.sha }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v6

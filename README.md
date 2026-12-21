@@ -4,6 +4,10 @@ Local-first desktop AI studio with a modular multi-agent core and explicitly act
 
 **Status:** Phase 5 adds explicitly enabled media generation, approved optional cloud adapter and a local media gallery to the authenticated live studio and prepared Tauri/Python sidecar. Real paid provider operation, general untrusted code execution and a packaged production desktop release are not verified.
 
+## Desktop download
+
+Download a tested unsigned preview from [GitHub Releases](https://github.com/tyc9189354-droid/Axon/releases): Windows x64 `.exe` or macOS 14+ Apple Silicon `.dmg`. No terminal or developer runtimes required. Each passing main push publishes a separate preview and preserves previous releases. These are not publisher-signed stable releases; see [installation guide](docs/INSTALLER.md).
+
 ## Start here
 
 - [Product specification v1.6](docs/spec.md) — authoritative requirements.

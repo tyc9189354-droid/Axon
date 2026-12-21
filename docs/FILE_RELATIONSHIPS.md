@@ -27,7 +27,7 @@ flowchart LR
 
 ## Open only the relevant scope
 
-Indexed **144 files**, **250 direct/declared relationships**. Full machine-readable [graph](code-map.json).
+Indexed **144 files**, **254 direct/declared relationships**. Full machine-readable [graph](code-map.json).
 
 | Scope | Files |
 | --- | ---: |
