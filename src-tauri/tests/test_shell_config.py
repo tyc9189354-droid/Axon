@@ -76,6 +76,7 @@ class ShellConfigTests(unittest.TestCase):
         self.assertTrue(installer["bundle"]["active"])
         self.assertEqual(installer["bundle"]["resources"], {"installer-runtime/": "installer-runtime/"})
         self.assertEqual(installer["bundle"]["windows"]["nsis"]["installMode"], "currentUser")
+        self.assertEqual(installer["bundle"]["macOS"]["signingIdentity"], "-")
         source = ((ROOT / "src/sidecar.rs").read_text() + (ROOT / "src/sidecar/runtime.rs").read_text())
         self.assertIn("packaged_command(&package, data)?", source)
         self.assertIn("packaged runtime missing", source)

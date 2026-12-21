@@ -41,6 +41,9 @@ jobs:
         run: |
           python scripts/prepare_desktop_runtime.py
           python scripts/smoke_installer_runtime.py
+      - name: Ad-hoc sign bundled macOS runtime
+        if: runner.os == 'macOS'
+        run: python scripts/macos_signing.py sign-runtime src-tauri/installer-runtime
       - name: Generate platform icons
         run: npm run tauri -- icon src-tauri/icons/icon.png --output src-tauri/icons
       - name: Build native installer
@@ -64,11 +67,14 @@ jobs:
         run: |
           set -eu
           dmg=$(find src-tauri/target/release/bundle/dmg -name '*.dmg' -print -quit)
+          test -n "$dmg"
+          hdiutil verify "$dmg"
           mount=$(mktemp -d)
           destination=$(mktemp -d)
           hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mount"
           trap 'hdiutil detach "$mount" || true' EXIT
           ditto "$mount/Axon.app" "$destination/Axon.app"
+          python scripts/macos_signing.py verify-app "$destination/Axon.app"
           python scripts/smoke_installer_runtime.py --runtime "$destination/Axon.app/Contents/Resources/installer-runtime"
       - name: Upload installer
         uses: actions/upload-artifact@v6
@@ -122,7 +128,7 @@ jobs:
         with:
           name: desktop-release-files
           path: release-output
-      - name: Gate and publish unsigned preview
+      - name: Gate and publish desktop preview
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/desktop_release.py publish release-output

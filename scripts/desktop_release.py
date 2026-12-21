@@ -131,11 +131,11 @@ def publish(directory):
         raise RuntimeError("Source commit is no longer in main history")
     notes = f"""Source commit: {sha}. Release identity: {tag}.
 
-Unsigned desktop preview for Windows x64 and macOS 14+ Apple Silicon.
+Desktop preview for Windows x64 and macOS 14+ Apple Silicon (macOS uses ad-hoc code signing, not Apple Developer ID).
 
 Download the .exe or .dmg below and use the graphical installer. No Python, Node.js, Rust, uv, or terminal commands are needed. On Windows, WebView2 may be installed by the setup program; macOS users drag Axon into Applications. SSH initialization is local, GitHub is optional, and enabling an inbound SSH server remains an OS-authorized action.
 
-Package smoke tests verify installed backend readiness, isolated SSH setup and shutdown. Full GUI validation, publisher signing and Apple notarization are not certified; this is a pre-release, not a trusted production installer. Do not bypass OS security policy. Intel Mac and Windows ARM64 are unsupported. Optional media binaries and model providers are not bundled.
+Package smoke tests verify installed backend readiness, isolated SSH setup and shutdown; macOS additionally verifies the disk image, app resource seal and native runtime signatures. Full GUI validation, publisher signing and Apple notarization are not certified; this is a pre-release, not a trusted production installer. macOS may still show an unidentified-developer warning; do not bypass OS security policy or open a package reported as damaged. Intel Mac and Windows ARM64 are unsupported. Optional media binaries and model providers are not bundled.
 
 The SHA256SUMS.txt is a corruption/integrity check, not a cryptographic publisher signature. Automatic installation of updates is not enabled.
 """

@@ -47,6 +47,9 @@ jobs:
         env:
           AXON_UPDATER_PUBLIC_KEY: ${{ vars.AXON_UPDATER_PUBLIC_KEY }}
         run: python scripts/prepare_signed_updater.py
+      - name: Ad-hoc sign bundled macOS runtime
+        if: runner.os == 'macOS'
+        run: python scripts/macos_signing.py sign-runtime src-tauri/installer-runtime
       - name: Generate platform icons
         run: npm run tauri -- icon src-tauri/icons/icon.png --output src-tauri/icons
       - name: Build signed update candidates
@@ -73,11 +76,14 @@ jobs:
         run: |
           set -eu
           dmg=$(find src-tauri/target/release/bundle/dmg -name '*.dmg' -print -quit)
+          test -n "$dmg"
+          hdiutil verify "$dmg"
           mount=$(mktemp -d)
           destination=$(mktemp -d)
           hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mount"
           trap 'hdiutil detach "$mount" || true' EXIT
           ditto "$mount/Axon.app" "$destination/Axon.app"
+          python scripts/macos_signing.py verify-app "$destination/Axon.app"
           python scripts/smoke_installer_runtime.py --runtime "$destination/Axon.app/Contents/Resources/installer-runtime"
       - name: Upload signed candidates for upgrade testing only
         uses: actions/upload-artifact@v6

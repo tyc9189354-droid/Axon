@@ -6,7 +6,7 @@ Local-first desktop AI studio with a modular multi-agent core and explicitly act
 
 ## Desktop download
 
-Download a tested unsigned preview from [GitHub Releases](https://github.com/tyc9189354-droid/Axon/releases): Windows x64 `.exe` or macOS 14+ Apple Silicon `.dmg`. No terminal or developer runtimes required. Each passing main push publishes a separate preview and preserves previous releases. These are not publisher-signed stable releases; see [installation guide](docs/INSTALLER.md).
+Download a tested preview from [GitHub Releases](https://github.com/tyc9189354-droid/Axon/releases): Windows x64 `.exe` or macOS 14+ Apple Silicon `.dmg`. No terminal or developer runtimes required. Each passing main push publishes a separate preview and preserves previous releases. macOS bundles are ad-hoc signed, not Apple Developer ID signed or notarized; these are not publisher-signed stable releases; see [installation guide](docs/INSTALLER.md).
 
 ## Start here
 
