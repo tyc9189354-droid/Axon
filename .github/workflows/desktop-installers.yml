@@ -3,6 +3,8 @@ name: Axon desktop installers
 on:
   push:
     branches: [main, installer-validation, release-validation, release-auto-validation]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -36,6 +38,7 @@ jobs:
         run: |
           python -m pip install uv
           npm ci --no-audit --no-fund
+          npm audit --audit-level=high
           rustup update stable
       - name: Prepare and smoke-test bundled backend
         run: |

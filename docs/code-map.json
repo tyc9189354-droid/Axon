@@ -1,10 +1,10 @@
 {
   "version": 1,
   "nodes": {
-    ".github/workflows/desktop-installers.yml": {"description":"","lines":134,"scope":"ci","symbols":[]},
+    ".github/workflows/desktop-installers.yml": {"description":"","lines":137,"scope":"ci","symbols":[]},
     ".github/workflows/governance.yml": {"description":"","lines":27,"scope":"ci","symbols":[]},
-    ".github/workflows/phase1.yml": {"description":"","lines":172,"scope":"ci","symbols":[]},
-    ".github/workflows/signed-desktop.yml": {"description":"","lines":126,"scope":"ci","symbols":[]},
+    ".github/workflows/phase1.yml": {"description":"","lines":174,"scope":"ci","symbols":[]},
+    ".github/workflows/signed-desktop.yml": {"description":"","lines":127,"scope":"ci","symbols":[]},
     ".github/workflows/updater-signature-check.yml": {"description":"","lines":32,"scope":"ci","symbols":[]},
     "backend/app/__init__.py": {"description":"Axon agent service foundation.","lines":1,"scope":"backend/entry","symbols":[]},
     "backend/app/agents/__init__.py": {"description":"Agent state contracts; runtime nodes are introduced in later phases.","lines":1,"scope":"backend/agents","symbols":[]},
