@@ -161,9 +161,16 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+  gui-acceptance:
+    name: GUI acceptance
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.AXON_WINDOWS_STABLE_RELEASE_ENABLED == '1')
+    uses: ./.github/workflows/windows-gui-upgrade.yml
+    permissions:
+      contents: read
+
   publish:
     name: Publish immutable Windows stable release
-    needs: [verify, native-upgrade]
+    needs: [verify, native-upgrade, gui-acceptance]
     if: github.ref == 'refs/heads/main' && vars.AXON_WINDOWS_STABLE_RELEASE_ENABLED == '1' && vars.AXON_WINDOWS_UPDATER_ACCEPTED_SHA == github.sha
     environment: desktop-signing
     runs-on: ubuntu-24.04
@@ -197,6 +204,14 @@ jobs:
         with:
           name: signed-windows-native-report
           path: .
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-gui-report
+          path: .
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-gui-plan
+          path: .
       - name: Install independent minisign verifier
         shell: bash
         run: |
@@ -210,4 +225,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           AXON_WINDOWS_STABLE_RELEASE_ENABLED: ${{ vars.AXON_WINDOWS_STABLE_RELEASE_ENABLED }}
           AXON_WINDOWS_UPDATER_ACCEPTED_SHA: ${{ vars.AXON_WINDOWS_UPDATER_ACCEPTED_SHA }}
-        run: python scripts/windows_release.py publish signed-output previous-stage upgrade-plan.json upgrade-report.json
+        run: python scripts/windows_release.py publish signed-output previous-stage upgrade-plan.json upgrade-report.json windows-gui-plan.json windows-gui-report.json

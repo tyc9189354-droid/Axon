@@ -5,6 +5,7 @@ Not a product release log until the application is runnable and verified.
 ## Unreleased — 2026-12-20
 
 ### Fixed
+- Configure loopback-only CDP through Tauri WebView options in detached Windows GUI fixtures and diagnose actual process/target readiness; leave production configuration and acceptance gates unchanged.
 - Prepare a distinct protected unpublished 0.1.1 upgrade baseline from verified Phase 13 source; the original 0.1.0 candidate predates the Windows offline Reader fix. Preserve all signed payload, native upgrade, data retention and stable publish checks.
 - Guard updater retry and installer lifecycle; validate release asset origin and platform, show transfer progress and current native version.
 - Pin package installation jobs to Ubuntu 24.04 LTS; use the signed Ubuntu archive for Minisign/FFmpeg and fail immediately on package installation failure.
@@ -63,3 +64,5 @@ Not a product release log until the application is runnable and verified.
 - No release tag or desktop installer.
 
 - Proposed Windows-only signed stable channel: independent Windows tag namespace, fixed channel feed, same-run signature/upgrade/data retention gates and exact-source GUI acceptance. Release and owner acceptance pending.
+
+- Proposed Windows GUI-only fixture acceptance in CI, with actual installed WebView2 updater, signed rejection, automatic restart, state retention and mandatory same-run GUI evidence in protected publication. Real hosted acceptance pending.

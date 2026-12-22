@@ -27,7 +27,7 @@ flowchart LR
 
 ## Open only the relevant scope
 
-Indexed **179 files**, **316 direct/declared relationships**. Full machine-readable [graph](code-map.json).
+Indexed **183 files**, **316 direct/declared relationships**. Full machine-readable [graph](code-map.json).
 
 | Scope | Files |
 | --- | ---: |
@@ -44,7 +44,7 @@ Indexed **179 files**, **316 direct/declared relationships**. Full machine-reada
 | `backend/skills/media` | 4 |
 | `backend/ssh` | 5 |
 | `backend/tools` | 3 |
-| `ci` | 8 |
+| `ci` | 9 |
 | `configuration` | 9 |
 | `desktop/runtime` | 5 |
 | `frontend/api` | 6 |
@@ -66,7 +66,7 @@ Indexed **179 files**, **316 direct/declared relationships**. Full machine-reada
 | `qa/ssh_e2e` | 4 |
 | `qa/ssh_tests` | 2 |
 | `qa/tests` | 13 |
-| `tooling` | 26 |
+| `tooling` | 29 |
 
 ## Bounded lookup (no model or network calls)
 
