@@ -1,0 +1,168 @@
+name: Axon signed bootstrap baseline
+
+# Owner-approved replacement for the unpublished 0.1.0 test baseline only.
+# Never publish or accept a caller-supplied ref/version; no release permission.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: axon-signed-bootstrap-baseline
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Confirm first-release bootstrap
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Refuse if stable release or bootstrap version is already public
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/fetch_upgrade_baseline.py --check-bootstrap
+
+  sign:
+    name: Bootstrap candidate (${{ matrix.arch }})
+    needs: preflight
+    if: github.ref == 'refs/heads/main'
+    environment: desktop-signing
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: windows-x64
+            bundle: nsis
+          - os: macos-15
+            arch: macos-arm64
+            bundle: 'app,dmg'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: '7f5043a4bf4d2b15b3e906b1791d5c35f1ce0c77'
+          path: baseline-source
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Prepare exact Phase 13 source as distinct unpublished version
+        run: python scripts/bootstrap_signed_baseline.py prepare
+      - name: Install locked build tools and verify portable runtime
+        working-directory: baseline-source
+        run: |
+          python -m pip install uv
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=high
+          rustup update stable
+          python scripts/prepare_desktop_runtime.py
+          python scripts/smoke_installer_runtime.py
+      - name: Embed public verification key
+        working-directory: baseline-source
+        env:
+          AXON_UPDATER_PUBLIC_KEY: ${{ vars.AXON_UPDATER_PUBLIC_KEY }}
+        run: python scripts/prepare_signed_updater.py
+      - name: Sign bundled macOS runtime
+        if: runner.os == 'macOS'
+        working-directory: baseline-source
+        run: python scripts/macos_signing.py sign-runtime src-tauri/installer-runtime
+      - name: Generate platform icons
+        working-directory: baseline-source
+        run: npm run tauri -- icon src-tauri/icons/icon.png --output src-tauri/icons
+      - name: Build protected bootstrap candidate
+        working-directory: baseline-source
+        env:
+          AXON_SIGNED_UPDATER: '1'
+          VITE_AXON_GITHUB_CLIENT_ID: ${{ vars.AXON_GITHUB_CLIENT_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npm run tauri -- build --config src-tauri/tauri.signed.generated.json --bundles ${{ matrix.bundle }}
+      - name: Require complete signed artifacts
+        run: python scripts/signed_release.py baseline-source/src-tauri/target/release/bundle --check-bundle ${{ matrix.arch }}
+      - name: Smoke-test actual Windows installed payload
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem baseline-source/src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+          if (-not $setup) { throw "Missing signed bootstrap installer" }
+          $destination = Join-Path $env:RUNNER_TEMP 'AxonBootstrapSmoke'
+          $process = Start-Process -FilePath $setup.FullName -ArgumentList '/S', "/D=$destination" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Installer failed" }
+          python scripts/smoke_installer_runtime.py --runtime (Join-Path $destination 'installer-runtime')
+          if ($LASTEXITCODE -ne 0) { throw "Installed baseline smoke test failed" }
+      - name: Smoke-test actual macOS installed payload
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -eu
+          dmg=$(find baseline-source/src-tauri/target/release/bundle/dmg -name '*.dmg' -print -quit)
+          test -n "$dmg"
+          hdiutil verify "$dmg"
+          mount=$(mktemp -d)
+          destination=$(mktemp -d)
+          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mount"
+          trap 'hdiutil detach "$mount" || true' EXIT
+          ditto "$mount/Axon.app" "$destination/Axon.app"
+          python scripts/macos_signing.py verify-app "$destination/Axon.app"
+          python scripts/smoke_installer_runtime.py --runtime "$destination/Axon.app/Contents/Resources/installer-runtime"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: signed-candidate-${{ matrix.arch }}
+          path: |
+            baseline-source/src-tauri/target/release/bundle/nsis/*.exe
+            baseline-source/src-tauri/target/release/bundle/nsis/*.exe.sig
+            baseline-source/src-tauri/target/release/bundle/dmg/*.dmg
+            baseline-source/src-tauri/target/release/bundle/macos/*.app.tar.gz
+            baseline-source/src-tauri/target/release/bundle/macos/*.app.tar.gz.sig
+          if-no-files-found: error
+          compression-level: 0
+
+  verify:
+    name: Independently verify bootstrap baseline
+    needs: sign
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: desktop-signing
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: signed-candidate-*
+          path: signed-input
+      - name: Install Minisign from signed Ubuntu archive
+        shell: bash
+        run: |
+          apt_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${apt_sources[@]}" -o APT::Update::Error-Mode=any update
+          sudo apt-get "${apt_sources[@]}" install -y minisign
+          command -v minisign
+      - name: Recheck unpublished version before staging
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/fetch_upgrade_baseline.py --check-bootstrap
+      - name: Independently authenticate baseline version and both signatures
+        env:
+          AXON_UPDATER_PUBLIC_KEY: ${{ vars.AXON_UPDATER_PUBLIC_KEY }}
+        run: python scripts/bootstrap_signed_baseline.py stage signed-input bootstrap-output
+      - uses: actions/upload-artifact@v6
+        with:
+          name: verified-signed-bootstrap-baseline
+          path: bootstrap-output/
+          if-no-files-found: error
+          compression-level: 0

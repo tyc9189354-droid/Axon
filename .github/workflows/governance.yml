@@ -30,3 +30,4 @@ jobs:
           python3 -m unittest discover -s scripts -p test_stable_release.py
           python3 -m unittest discover -s scripts -p test_native_upgrade.py
           python3 -m unittest discover -s scripts -p test_fetch_upgrade_baseline.py
+          python3 -m unittest discover -s scripts -p test_bootstrap_signed_baseline.py

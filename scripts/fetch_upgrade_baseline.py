@@ -8,9 +8,9 @@ import re
 import subprocess
 import sys
 
-REPO = "tyc9189354-droid/Axon"
-FIRST_RUN = "50767516988"
-FIRST_SHA = "21b6889192432d52b0ecfb1f12a80cf55b32fc66"
+from bootstrap_signed_baseline import (ARTIFACT, BASELINE_VERSION, REPO, WORKFLOW_PATH,
+                                       require_protected_request)
+
 VERSION = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 ASSETS = (
     "Axon-windows-x64.exe", "Axon-windows-x64.exe.sig",
@@ -28,6 +28,55 @@ def checked(*args):
     if result.returncode:
         raise RuntimeError("GitHub baseline retrieval failed.")
     return result.stdout
+
+
+def require_unpublished_bootstrap():
+    require_protected_request()
+    for endpoint in ("releases/latest", f"git/ref/tags/v{BASELINE_VERSION}",
+                     f"releases/tags/v{BASELINE_VERSION}"):
+        result = gh("api", f"repos/{REPO}/{endpoint}")
+        if result.returncode == 0 or "HTTP 404" not in result.stderr:
+            raise RuntimeError("Bootstrap requires no stable release or public baseline version.")
+    print("Unpublished first-release bootstrap confirmed.")
+
+
+def select_bootstrap_run():
+    """Select a completed approved baseline run on this source's main ancestry."""
+    sha = os.environ.get("GITHUB_SHA", "")
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise RuntimeError("Exact candidate source SHA required for bootstrap.")
+    workflow = json.loads(checked("api", f"repos/{REPO}/actions/workflows/{Path(WORKFLOW_PATH).name}"))
+    workflow_id = workflow.get("id")
+    if type(workflow_id) is not int or workflow_id <= 0 or workflow.get("path") != WORKFLOW_PATH:
+        raise RuntimeError("Unexpected protected bootstrap workflow.")
+    result = json.loads(checked("api", f"repos/{REPO}/actions/workflows/{workflow_id}/runs"
+                                "?branch=main&event=workflow_dispatch&status=success&per_page=20"))
+    for candidate in result.get("workflow_runs", []):
+        run_id = candidate.get("id")
+        if type(run_id) is not int or run_id <= 0:
+            continue
+        # Independently fetch the precise selected run; never trust a branch
+        # artifact, an arbitrary provided URL, or the old pre-Phase-13 run.
+        run = json.loads(checked("api", f"repos/{REPO}/actions/runs/{run_id}"))
+        head = run.get("head_sha", "")
+        if (run.get("id") != run_id or run.get("workflow_id") != workflow_id
+                or run.get("path") != WORKFLOW_PATH or run.get("event") != "workflow_dispatch"
+                or run.get("head_branch") != "main" or run.get("status") != "completed"
+                or run.get("conclusion") != "success" or not re.fullmatch(r"[0-9a-f]{40}", head)):
+            continue
+        comparison = json.loads(checked("api", f"repos/{REPO}/compare/{head}...{sha}"))
+        if (comparison.get("status") not in ("ahead", "identical")
+                or comparison.get("merge_base_commit", {}).get("sha") != head):
+            continue
+        jobs = json.loads(checked("api", f"repos/{REPO}/actions/runs/{run_id}/jobs?per_page=100"))
+        required = {"Confirm first-release bootstrap", "Bootstrap candidate (windows-x64)",
+                    "Bootstrap candidate (macos-arm64)", "Independently verify bootstrap baseline"}
+        succeeded = {job.get("name") for job in jobs.get("jobs", [])
+                     if job.get("status") == "completed" and job.get("conclusion") == "success"}
+        if not required <= succeeded:
+            continue
+        return str(run_id)
+    raise RuntimeError("No verified 0.1.1 bootstrap baseline. Run Axon signed bootstrap baseline on main.")
 
 
 def fetch(destination: Path):
@@ -56,18 +105,21 @@ def fetch(destination: Path):
         return
     if "HTTP 404" not in result.stderr:
         raise RuntimeError("Unable to determine latest stable release.")
-    # Bootstrap only from the known protected signing run, never an arbitrary
-    # unsigned preview or an owner-provided URL.
-    run = json.loads(checked("api", f"repos/{REPO}/actions/runs/{FIRST_RUN}"))
-    if (run.get("head_sha") != FIRST_SHA or run.get("head_branch") != "main"
-            or run.get("status") != "completed" or run.get("conclusion") != "success"):
-        raise RuntimeError("First signed baseline run is not verified.")
-    checked("run", "download", FIRST_RUN, "--repo", REPO,
-            "--name", "verified-signed-release-candidate", "--dir", str(destination))
-    print("Retrieved protected first signed baseline; independent verification required.")
+    run_id = select_bootstrap_run()
+    checked("run", "download", run_id, "--repo", REPO,
+            "--name", ARTIFACT, "--dir", str(destination))
+    manifest = json.loads((destination / "latest.json").read_text(encoding="utf-8"))
+    if manifest.get("version") != BASELINE_VERSION:
+        raise ValueError("Unexpected unpublished bootstrap version.")
+    # The downstream verifier re-authenticates both payloads and signed version
+    # metadata and pins bytes before either native installer can execute.
+    print(f"Retrieved protected bootstrap {BASELINE_VERSION} from run {run_id}; independent verification required.")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        raise SystemExit("Usage: fetch_upgrade_baseline.py DESTINATION")
-    fetch(Path(sys.argv[1]))
+    if sys.argv[1:] == ["--check-bootstrap"]:
+        require_unpublished_bootstrap()
+    elif len(sys.argv) == 2:
+        fetch(Path(sys.argv[1]))
+    else:
+        raise SystemExit("Usage: fetch_upgrade_baseline.py DESTINATION | --check-bootstrap")
