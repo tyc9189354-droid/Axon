@@ -1,4 +1,5 @@
 """Generate a build-only Tauri config from the maintainer's public key."""
+import argparse
 import base64
 import json
 import os
@@ -8,6 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ENDPOINT = "https://github.com/tyc9189354-droid/Axon/releases/latest/download/latest.json"
+WINDOWS_ENDPOINT = "https://raw.githubusercontent.com/tyc9189354-droid/Axon/windows-stable-feed/latest.json"
 
 
 def public_key(text: str) -> str:
@@ -34,11 +36,14 @@ def release_version(root: Path = ROOT) -> str:
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--windows-channel', action='store_true')
+    args = parser.parse_args()
     release_version()
     value = public_key(os.environ["AXON_UPDATER_PUBLIC_KEY"])
     config = json.loads((ROOT / "src-tauri/tauri.installer.conf.json").read_text())
     config["bundle"]["createUpdaterArtifacts"] = True
-    config["plugins"] = {"updater": {"pubkey": value, "endpoints": [ENDPOINT],
+    config["plugins"] = {"updater": {"pubkey": value, "endpoints": [WINDOWS_ENDPOINT if args.windows_channel else ENDPOINT],
                                     "requireSignedVersion": True, "windows": {"installMode": "passive"}}}
     path = ROOT / "src-tauri/tauri.signed.generated.json"
     path.write_text(json.dumps(config, indent=2) + "\n")

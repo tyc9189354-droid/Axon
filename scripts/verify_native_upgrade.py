@@ -138,7 +138,12 @@ def inventory(directory, arch=None):
         require(sig_path.stat().st_size <= 16384, "Invalid signature metadata size")
         signature = sig_path.read_text(encoding="ascii").strip()
         expected_entry = {"url": RELEASE + f"v{version}/{name}", "signature": signature}
-        require(manifest["platforms"][key] == expected_entry, "Manifest path/signature mismatch")
+        # A platform-only Windows plan may authenticate the separate immutable
+        # Windows release namespace. Dual-platform plans retain exact v tags.
+        allowed = [expected_entry]
+        if arch == "windows-x64":
+            allowed.append({**expected_entry, "url": RELEASE + f"windows-v{version}/{name}"})
+        require(manifest["platforms"][key] in allowed, "Manifest path/signature mismatch")
     if "windows-x86_64" in platforms:
         validate_binary(directory / "Axon-windows-x64.exe", "Axon-windows-x64.exe")
     if "darwin-aarch64" in platforms:

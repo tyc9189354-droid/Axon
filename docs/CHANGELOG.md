@@ -61,3 +61,5 @@ Not a product release log until the application is runnable and verified.
 ### Not yet implemented
 - Arbitrary user-code/shell execution, fully isolated OS sandbox, real provider/embedding inference verification, native GUI startup/packaging/installer, tray support and full production end-to-end product tests. Static web reader cannot execute JavaScript; provider-token streaming and usage telemetry remain deferred.
 - No release tag or desktop installer.
+
+- Proposed Windows-only signed stable channel: independent Windows tag namespace, fixed channel feed, same-run signature/upgrade/data retention gates and exact-source GUI acceptance. Release and owner acceptance pending.

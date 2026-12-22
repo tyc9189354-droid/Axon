@@ -88,6 +88,18 @@ def fetch(destination: Path):
     if result.returncode == 0:
         release = json.loads(result.stdout)
         tag = release.get("tag_name", "")
+        # A Windows-only stable may be the repository's first published full
+        # release. Never treat it as a dual-platform baseline, nor fall back
+        # if a real dual stable exists.
+        if isinstance(tag, str) and tag.startswith("windows-v") and VERSION.fullmatch(tag[8:]):
+            from stable_release import prior_version
+            if prior_version(REPO) is not None:
+                raise RuntimeError("Windows Latest conflicts with dual stable history.")
+            run_id = select_bootstrap_run()
+            checked("run", "download", run_id, "--repo", REPO, "--name", ARTIFACT, "--dir", str(destination))
+            if json.loads((destination / "latest.json").read_text(encoding="utf-8")).get("version") != BASELINE_VERSION:
+                raise ValueError("Unexpected unpublished bootstrap version.")
+            return
         if not VERSION.fullmatch(tag) or release.get("draft") or release.get("prerelease"):
             raise ValueError("Latest release is not a stable baseline.")
         if {a["name"] for a in release["assets"]} != set(ASSETS):

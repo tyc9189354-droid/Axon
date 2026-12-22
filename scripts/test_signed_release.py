@@ -8,6 +8,8 @@ import tempfile
 import unittest
 
 from signed_release import check_packaged_bundle, stage, verify_signature
+from unittest.mock import patch
+import windows_release
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ["node", str(ROOT / "node_modules/@tauri-apps/cli/tauri.js"), "signer"]
@@ -80,8 +82,8 @@ class SignedReleaseTest(unittest.TestCase):
     def tearDownClass(cls):
         cls.temp.cleanup()
 
-    def sign(self, binary, version):
-        binary.write_bytes(b"Axon synthetic test bytes")
+    def sign(self, binary, version, contents=b"Axon synthetic test bytes"):
+        binary.write_bytes(contents)
         subprocess.run(CLI + ["sign", "--app-version", version, str(binary)],
                        env={**os.environ, "TAURI_SIGNING_PRIVATE_KEY_PATH": str(self.private),
                             "TAURI_SIGNING_PRIVATE_KEY_PASSWORD": ""},
@@ -110,6 +112,22 @@ class SignedReleaseTest(unittest.TestCase):
                        check=True, capture_output=True)
         with self.assertRaises(subprocess.CalledProcessError):
             verify_signature(binary, sig, Path(str(other) + ".pub").read_text(), "0.1.1")
+
+    def test_windows_only_real_signature_and_tamper_rejection(self):
+        bundle = self.root / "windows-bundle"
+        (bundle / "nsis").mkdir(parents=True)
+        exe = bundle / "nsis" / "setup.exe"
+        self.sign(exe, "0.2.0", b"MZ" + b"fixture" * 300)
+        dest = self.root / "win-stage"
+        with patch.object(windows_release, "release_version", return_value="0.2.0"):
+            windows_release.stage(bundle, dest, self.public)
+            windows_release.windows_check(dest, self.public, "0.2.0")
+            self.assertEqual(set(json.loads((dest / "latest.json").read_text())["platforms"]),
+                             {"windows-x86_64"})
+            exe.write_bytes(b"MZ" + b"tamper" * 300)
+            with self.assertRaises(subprocess.CalledProcessError):
+                windows_release.stage(bundle, self.root / "win-rejected", self.public)
+            self.assertFalse((self.root / "win-rejected").exists())
 
     def test_manifest_and_rejected_modified_artifact(self):
         source = self.root / "inputs"
