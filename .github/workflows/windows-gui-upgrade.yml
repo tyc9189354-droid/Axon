@@ -1,0 +1,103 @@
+name: Axon Windows GUI updater acceptance
+
+# Fixture-only, no production credentials, no release writes. The protected
+# main workflow also calls these jobs and consumes their same-run evidence.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: GUI signed fixture build
+    runs-on: windows-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install build tools
+        run: |
+          python -m pip install uv
+          rustup update stable
+      - name: Build two isolated signed GUI installers
+        run: python scripts/build_windows_gui_fixture.py
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows-gui-fixtures
+          path: ci-windows-gui/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  verify:
+    name: Independently authenticate GUI fixtures
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-gui-fixtures
+          path: ci-windows-gui
+      - name: Install independent minisign verifier
+        shell: bash
+        run: |
+          apt_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${apt_sources[@]}" -o APT::Update::Error-Mode=any update
+          sudo apt-get "${apt_sources[@]}" install -y minisign
+          command -v minisign
+      - name: Independently verify and pin both fixture packages
+        run: python scripts/verify_windows_gui_upgrade.py prepare --fixture ci-windows-gui --plan windows-gui-plan.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows-gui-plan
+          path: windows-gui-plan.json
+          if-no-files-found: error
+
+  test:
+    name: Real installed Windows GUI update and data retention
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-gui-fixtures
+          path: ci-windows-gui
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-gui-plan
+          path: .
+      - name: Install pinned WebView automation client
+        run: python -m pip install playwright==1.66.1
+      - name: Exercise real installed GUI, updater, signed rejection, restart and retention
+        run: python scripts/verify_windows_gui_upgrade.py test --fixture ci-windows-gui --plan windows-gui-plan.json --report windows-gui-report.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows-gui-report
+          path: windows-gui-report.json
+          if-no-files-found: error

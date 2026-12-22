@@ -32,3 +32,4 @@ jobs:
           python3 -m unittest discover -s scripts -p test_fetch_upgrade_baseline.py
           python3 -m unittest discover -s scripts -p test_bootstrap_signed_baseline.py
           python3 -m unittest discover -s scripts -p test_windows_release.py
+          python3 -m unittest discover -s scripts -p test_windows_gui_upgrade.py

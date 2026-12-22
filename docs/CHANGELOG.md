@@ -63,3 +63,5 @@ Not a product release log until the application is runnable and verified.
 - No release tag or desktop installer.
 
 - Proposed Windows-only signed stable channel: independent Windows tag namespace, fixed channel feed, same-run signature/upgrade/data retention gates and exact-source GUI acceptance. Release and owner acceptance pending.
+
+- Proposed Windows GUI-only fixture acceptance in CI, with actual installed WebView2 updater, signed rejection, automatic restart, state retention and mandatory same-run GUI evidence in protected publication. Real hosted acceptance pending.

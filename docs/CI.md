@@ -62,3 +62,7 @@ The backend and security macOS regression runner is likewise pinned to macos-15 
 ### Independent Windows signed stable channel
 
 [Windows release procedure](WINDOWS_RELEASE.md) defines the protected main-only workflow. Windows publishing requires all Windows and common regression jobs, signature verification, governance, independent signature verification and native upgrade/retention report, plus owner-confirmed real GUI update acceptance for the exact main SHA. Ordinary PR checks and the existing dual-platform publication gates remain intact.
+
+### Windows real GUI acceptance
+
+The independent Windows workflow `windows-gui-upgrade.yml` runs on pull requests and as a reusable job in protected main Windows publication. It builds isolated, freshly signed fixtures (no secrets), independently verifies signed bytes/versions, and requires actual Windows WebView2 updater UI, refusal of tampered and mismatched signed versions, interrupted downloads, automatic executable replacement and restart, wrong-channel/downgrade rejection, and retained data. Same-run exact-source GUI report and plan hash are mandatory in the Windows publisher, not a substitute for production signing or owner acceptance. See [Windows release procedure](WINDOWS_RELEASE.md).

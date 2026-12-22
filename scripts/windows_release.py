@@ -14,6 +14,7 @@ import time
 import fetch_upgrade_baseline as baseline
 import stable_release as stable
 import verify_native_upgrade as native
+from verify_windows_gui_upgrade import validate_gui_report
 from desktop_release import checked_api, gh, digest
 from prepare_signed_updater import release_version
 from signed_release import RELEASE
@@ -134,6 +135,9 @@ def require_jobs(repo, sha, run_id, attempt):
     jobs = page["jobs"]
     if page["total_count"] != len(jobs):
         raise RuntimeError("Incomplete job evidence")
+    gui_jobs = [j for j in jobs if j.get("name", "").endswith(" / Real installed Windows GUI update and data retention")]
+    if len(gui_jobs) != 1 or (gui_jobs[0].get("status"), gui_jobs[0].get("conclusion")) != ("completed", "success"):
+        raise RuntimeError("Real GUI acceptance job did not pass in the same workflow")
     for name in JOBS:
         matches = [j for j in jobs if j.get("name") == name]
         if len(matches) != 1 or (matches[0].get("status"), matches[0].get("conclusion")) != ("completed", "success"):
@@ -200,7 +204,7 @@ def update_feed(repo, sha, manifest, previous_manifest):
         raise RuntimeError("Published Windows feed differs from verified manifest")
 
 
-def publish(directory, previous, plan, report, env=os.environ):
+def publish(directory, previous, plan, report, gui_plan=None, gui_report=None, env=os.environ):
     repo, sha = env.get("GITHUB_REPOSITORY"), env.get("GITHUB_SHA", "")
     if (repo != stable.REPOSITORY or env.get("GITHUB_REF") != "refs/heads/main"
             or not stable.SHA.fullmatch(sha) or env.get("GITHUB_EVENT_NAME") not in {"push", "workflow_dispatch"}
@@ -218,6 +222,9 @@ def publish(directory, previous, plan, report, env=os.environ):
             "previous_version": old_version, "candidate_version": new_version,
             "plan_sha256": digest(plan), "passed": True} or new_version != version:
         raise RuntimeError("Native upgrade report does not match verified plan")
+    if gui_plan is None or gui_report is None:
+        raise RuntimeError("Real GUI upgrade plan and report required")
+    validate_gui_report(gui_report, gui_plan, sha)
     wait_windows_checks(repo, sha)
     stable.require_main(repo, sha)
     require_jobs(repo, sha, run_id, attempt)
@@ -275,7 +282,7 @@ if __name__ == "__main__":
     stage_parser.add_argument("directory", type=Path)
     sub.add_parser("fetch").add_argument("directory", type=Path)
     publisher = sub.add_parser("publish")
-    for name in ("directory", "previous", "plan", "report"):
+    for name in ("directory", "previous", "plan", "report", "gui_plan", "gui_report"):
         publisher.add_argument(name, type=Path)
     args = parser.parse_args()
     key = os.environ["AXON_UPDATER_PUBLIC_KEY"]
@@ -284,4 +291,4 @@ if __name__ == "__main__":
     elif args.action == "fetch":
         fetch(args.directory, key)
     else:
-        publish(args.directory, args.previous, args.plan, args.report)
+        publish(args.directory, args.previous, args.plan, args.report, args.gui_plan, args.gui_report)

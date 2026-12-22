@@ -35,7 +35,7 @@ class WindowsReleaseTests(unittest.TestCase):
                "AXON_NATIVE_UPDATER_ACCEPTED": "1"}
         with patch.object(win, "checked_api") as api:
             with self.assertRaisesRegex(RuntimeError, "real GUI acceptance"):
-                win.publish(None, None, None, None, env)
+                win.publish(None, None, None, None, env=env)
             api.assert_not_called()
 
     def test_remote_layout_does_not_expose_global_manifest(self):
@@ -58,7 +58,7 @@ class WindowsReleaseTests(unittest.TestCase):
         upstream, publish = workflow.split("\n  publish:", 1)
         self.assertNotIn("macos-", workflow)
         self.assertNotIn("contents: write", upstream)
-        self.assertIn("needs: [verify, native-upgrade]", publish)
+        self.assertIn("needs: [verify, native-upgrade, gui-acceptance]", publish)
         self.assertIn("AXON_WINDOWS_UPDATER_ACCEPTED_SHA == github.sha", publish)
         self.assertNotIn("TAURI_SIGNING_PRIVATE_KEY", publish)
         self.assertIn("--platform windows-x64", upstream)
