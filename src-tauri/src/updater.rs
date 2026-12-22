@@ -6,6 +6,12 @@ use tauri::{Manager, State, WebviewWindow};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 const ENDPOINT: &str = "https://github.com/tyc9189354-droid/Axon/releases/latest/download/latest.json";
+const WINDOWS_ENDPOINT: &str = "https://raw.githubusercontent.com/tyc9189354-droid/Axon/windows-stable-feed/latest.json";
+fn windows_channel() -> bool {
+    cfg!(all(target_os = "windows", target_arch = "x86_64"))
+        && option_env!("AXON_WINDOWS_RELEASE_CHANNEL") == Some("1")
+}
+
 const ASSET_PREFIX: &str = "https://github.com/tyc9189354-droid/Axon/releases/download/";
 
 fn release_asset() -> Option<&'static str> {
@@ -18,7 +24,7 @@ fn release_asset() -> Option<&'static str> {
     }
 }
 
-fn allowed_asset_url(version: &str, asset: &str, url: &str) -> bool {
+fn allowed_channel_asset_url(version: &str, asset: &str, url: &str, windows: bool) -> bool {
     // Stable releases use plain versions matching signed_release.py. Retain
     // the exact, fixed repository and platform asset identity.
     let fields: Vec<_> = version.split('.').collect();
@@ -27,7 +33,13 @@ fn allowed_asset_url(version: &str, asset: &str, url: &str) -> bool {
         || (field.len() > 1 && field.starts_with('0'))) {
         return false;
     }
-    url == format!("{ASSET_PREFIX}v{version}/{asset}")
+    let prefix = if windows { "windows-v" } else { "v" };
+    (!windows || asset == "Axon-windows-x64.exe")
+        && url == format!("{ASSET_PREFIX}{prefix}{version}/{asset}")
+}
+
+fn allowed_asset_url(version: &str, asset: &str, url: &str) -> bool {
+    allowed_channel_asset_url(version, asset, url, windows_channel())
 }
 
 pub(crate) fn enabled() -> bool {
@@ -137,7 +149,7 @@ pub async fn check_update(window: WebviewWindow, pending: State<'_, Pending>) ->
     }
     *pending.update.lock().map_err(|_| "Update unavailable.")? = None;
     let updater = window.app_handle().updater_builder()
-        .endpoints(vec![ENDPOINT.parse().map_err(|_| "Invalid update endpoint.")?])
+        .endpoints(vec![(if windows_channel() { WINDOWS_ENDPOINT } else { ENDPOINT }).parse().map_err(|_| "Invalid update endpoint.")?])
         .map_err(|_| "Update unavailable.")?
         .timeout(Duration::from_secs(120))
         .build().map_err(|_| "Update unavailable.")?;
@@ -235,7 +247,11 @@ mod tests {
     fn only_expected_version_and_platform_asset_are_accepted() {
         let asset = "Axon-windows-x64.exe";
         let url = format!("{ASSET_PREFIX}v1.2.3/{asset}");
-        assert!(allowed_asset_url("1.2.3", asset, &url));
+        assert!(allowed_channel_asset_url("1.2.3", asset, &url, false));
+        let windows_url = format!("{ASSET_PREFIX}windows-v1.2.3/{asset}");
+        assert!(allowed_channel_asset_url("1.2.3", asset, &windows_url, true));
+        assert!(!allowed_channel_asset_url("1.2.3", asset, &url, true));
+        assert!(!allowed_channel_asset_url("1.2.3", asset, &windows_url, false));
         assert!(!allowed_asset_url("1.2.4", asset, &url));
         assert!(!allowed_asset_url("1.2.3", "Axon-macos-arm64.app.tar.gz", &url));
         assert!(!allowed_asset_url("1.2.3", asset, &format!("{url}?x=1")));

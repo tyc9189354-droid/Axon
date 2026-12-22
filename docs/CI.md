@@ -58,3 +58,7 @@ For first signed stable publication only, the manual main-only Axon signed boots
 The Tauri native regression matrix explicitly uses macos-15 after two unassigned macos-latest runner cancellations in PR #3; Windows and the backend platform matrix are unchanged. This pins infrastructure only: compile-check, lifecycle tests, static desktop checks, and publication gates remain mandatory.
 
 The backend and security macOS regression runner is likewise pinned to macos-15 after PR #3 run 50851022748 cancelled the macos-latest backend job without step records; the revised Tauri macos-15 job and the other six regression jobs passed. All backend commands, matrix platforms, timeouts, and gates remain unchanged.
+
+### Independent Windows signed stable channel
+
+[Windows release procedure](WINDOWS_RELEASE.md) defines the protected main-only workflow. Windows publishing requires all Windows and common regression jobs, signature verification, governance, independent signature verification and native upgrade/retention report, plus owner-confirmed real GUI update acceptance for the exact main SHA. Ordinary PR checks and the existing dual-platform publication gates remain intact.

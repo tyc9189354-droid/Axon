@@ -1,0 +1,213 @@
+name: Axon Windows signed stable channel
+
+on:
+  push:
+    branches: [main]
+    paths: ["src-tauri/tauri.conf.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    name: Signed Windows candidate
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.AXON_WINDOWS_STABLE_RELEASE_ENABLED == '1')
+    environment: desktop-signing
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install build tools
+        run: |
+          python -m pip install uv
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=high
+          rustup update stable
+      - name: Prepare and verify portable runtime
+        run: |
+          python scripts/prepare_desktop_runtime.py
+          python scripts/smoke_installer_runtime.py
+      - name: Embed public verification key
+        env:
+          AXON_UPDATER_PUBLIC_KEY: ${{ vars.AXON_UPDATER_PUBLIC_KEY }}
+        run: python scripts/prepare_signed_updater.py --windows-channel
+      - name: Generate platform icons
+        run: npm run tauri -- icon src-tauri/icons/icon.png --output src-tauri/icons
+      - name: Build signed update candidates
+        env:
+          AXON_SIGNED_UPDATER: '1'
+          AXON_WINDOWS_RELEASE_CHANNEL: '1'
+          VITE_AXON_GITHUB_CLIENT_ID: ${{ vars.AXON_GITHUB_CLIENT_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npm run tauri -- build --config src-tauri/tauri.signed.generated.json --bundles nsis
+      - name: Require complete signed installer and updater artifacts
+        run: python scripts/signed_release.py src-tauri/target/release/bundle --check-bundle windows-x64
+      - name: Smoke-test payload installed by Windows setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+          if (-not $setup) { throw "Missing signed installer" }
+          $destination = Join-Path $env:RUNNER_TEMP 'AxonSignedSmoke'
+          $process = Start-Process -FilePath $setup.FullName -ArgumentList '/S', "/D=$destination" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Installer failed" }
+          python scripts/smoke_installer_runtime.py --runtime (Join-Path $destination 'installer-runtime')
+          if ($LASTEXITCODE -ne 0) { throw "Installed backend smoke test failed" }
+      - name: Upload signed Windows candidate
+        uses: actions/upload-artifact@v6
+        with:
+          name: signed-windows-raw
+          path: src-tauri/target/release/bundle/nsis/
+          if-no-files-found: error
+          compression-level: 0
+
+  verify:
+    name: Independently verify Windows signatures
+    needs: sign
+    environment: desktop-signing
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-windows-raw
+          path: signed-input/nsis
+      - name: Install independent minisign verifier
+        shell: bash
+        run: |
+          apt_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${apt_sources[@]}" -o APT::Update::Error-Mode=any update
+          sudo apt-get "${apt_sources[@]}" install -y minisign
+          command -v minisign
+      - name: Independently authenticate Windows candidate and previous release
+        env:
+          AXON_UPDATER_PUBLIC_KEY: ${{ vars.AXON_UPDATER_PUBLIC_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python scripts/windows_release.py stage signed-input signed-output
+          python scripts/windows_release.py fetch previous-stage
+          python scripts/verify_native_upgrade.py prepare --platform windows-x64 --previous previous-stage --candidate signed-output --plan upgrade-plan.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: signed-windows-verified
+          path: signed-output/
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v6
+        with:
+          name: signed-windows-baseline
+          path: previous-stage/
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v6
+        with:
+          name: signed-windows-plan
+          path: upgrade-plan.json
+          if-no-files-found: error
+          compression-level: 0
+
+  native-upgrade:
+    name: Native signed Windows upgrade
+    needs: verify
+    environment: desktop-signing
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-windows-verified
+          path: signed-output
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-windows-baseline
+          path: previous-stage
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-windows-plan
+          path: .
+      - name: Install authenticated old version, replace, and recover real retained data
+        env:
+          AXON_UPDATER_PUBLIC_KEY: ${{ vars.AXON_UPDATER_PUBLIC_KEY }}
+        run: python scripts/verify_native_upgrade.py test --platform windows-x64 --previous previous-stage --candidate signed-output --plan upgrade-plan.json --report upgrade-report.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: signed-windows-native-report
+          path: upgrade-report.json
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    name: Publish immutable Windows stable release
+    needs: [verify, native-upgrade]
+    if: github.ref == 'refs/heads/main' && vars.AXON_WINDOWS_STABLE_RELEASE_ENABLED == '1' && vars.AXON_WINDOWS_UPDATER_ACCEPTED_SHA == github.sha
+    environment: desktop-signing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: axon-stable-publication
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-windows-verified
+          path: signed-output
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-windows-baseline
+          path: previous-stage
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-windows-plan
+          path: .
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-windows-native-report
+          path: .
+      - name: Install independent minisign verifier
+        shell: bash
+        run: |
+          apt_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${apt_sources[@]}" -o APT::Update::Error-Mode=any update
+          sudo apt-get "${apt_sources[@]}" install -y minisign
+          command -v minisign
+      - name: Check exact source, native report, signatures and publish Windows only
+        env:
+          AXON_UPDATER_PUBLIC_KEY: ${{ vars.AXON_UPDATER_PUBLIC_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          AXON_WINDOWS_STABLE_RELEASE_ENABLED: ${{ vars.AXON_WINDOWS_STABLE_RELEASE_ENABLED }}
+          AXON_WINDOWS_UPDATER_ACCEPTED_SHA: ${{ vars.AXON_WINDOWS_UPDATER_ACCEPTED_SHA }}
+        run: python scripts/windows_release.py publish signed-output previous-stage upgrade-plan.json upgrade-report.json

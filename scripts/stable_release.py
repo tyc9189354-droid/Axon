@@ -190,6 +190,8 @@ def prior_version(repo, own_tag=None):
         # Never publish while another stable draft is pending review.
         if release.get("prerelease") is True:
             continue
+        if isinstance(tag, str) and tag.startswith("windows-v") and SEMVER.fullmatch(tag[9:]):
+            continue
         if not isinstance(tag, str) or not tag.startswith("v") or not SEMVER.fullmatch(tag[1:]):
             raise RuntimeError("Unexpected stable release version in history")
         if tag == own_tag and release.get("draft") is True:
@@ -201,7 +203,11 @@ def prior_version(repo, own_tag=None):
         stable[tag] = release
     latest = optional_api(f"repos/{repo}/releases/latest")
     if not stable:
-        if latest is not None:
+        if latest is not None and not (
+                isinstance(latest.get("tag_name"), str)
+                and latest["tag_name"].startswith("windows-v")
+                and SEMVER.fullmatch(latest["tag_name"][9:])
+                and latest.get("draft") is False and latest.get("prerelease") is False):
             raise RuntimeError("Latest release conflicts with stable version history")
         return None
     newest = max(stable, key=lambda item: version_tuple(item[1:]))
