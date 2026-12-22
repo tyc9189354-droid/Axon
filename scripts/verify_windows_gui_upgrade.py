@@ -13,16 +13,18 @@ import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import subprocess
 import tempfile
 import threading
 import time
 import urllib.parse
+import urllib.request
 import uuid
 
 import smoke_installer_runtime as smoke
 import verify_native_upgrade as native
-from build_windows_gui_fixture import IDENTIFIER, LOOPBACK, NEW, OLD, PRIOR_SOURCE
+from build_windows_gui_fixture import DEBUG_PORT, IDENTIFIER, LOOPBACK, NEW, OLD, PRIOR_SOURCE
 
 ARCH = "windows-x64"
 ASSET = "Axon-windows-x64.exe"
@@ -31,7 +33,6 @@ CHECKS = frozenset({"detected", "consent", "tamper_rejected", "wrong_version_rej
                     "no_downgrade", "candidate_channel_verified", "wrong_channel_rejected", "workspace_preserved", "checkpoint_preserved",
                     "artifact_preserved", "ssh_preserved", "audit_preserved"})
 REPORT_KIND = "windows-real-gui-upgrade-v1"
-DEBUG_PORT = 18766
 
 
 def fixture_identity(sha):
@@ -186,20 +187,44 @@ def eventually(fn, timeout, label):
     raise RuntimeError(label)
 
 
-def connect_page(playwright):
-    # Only the real installed WebView2 process is started with this loopback
-    # debugging flag. No separate Chromium browser or mocked native bridge.
-    def attach():
+def is_local_page(url):
+    try:
+        origin = urllib.parse.urlsplit(url)
+        return (origin.scheme, origin.netloc) in {
+            ("http", "tauri.localhost"), ("tauri", "localhost")}
+    except ValueError:
+        return False
+
+
+def connect_page(playwright, process=None):
+    # Only the detached fixture has WebView2 environment-options CDP flags.
+    # Probe the local endpoint without proxies; do not log URLs, IPC or tokens.
+    endpoint = f"http://127.0.0.1:{DEBUG_PORT}"
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    browser = None
+    diagnostic = "not ready"
+    deadline = time.monotonic() + 120
+    while time.monotonic() < deadline:
+        if process is not None and process.poll() is not None:
+            raise RuntimeError(f"Installed GUI exited before CDP: code={process.returncode}")
         try:
-            browser = playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{DEBUG_PORT}", timeout=2000)
-            pages = [p for ctx in browser.contexts for p in ctx.pages
-                     if p.url.startswith(("http://tauri.localhost", "tauri://localhost"))]
-            return (browser, pages[0]) if len(pages) == 1 else None
-        except Exception:
-            return None
-    browser, page = eventually(attach, 90, "Real installed WebView2 did not expose its GUI")
-    page.locator(".app-shell").wait_for(timeout=60000)
-    return browser, page
+            with opener.open(endpoint + "/json/list", timeout=2) as response:
+                targets = json.loads(response.read(1024 * 1024))
+            local = [t for t in targets if t.get("type") == "page"
+                     and is_local_page(t.get("url", ""))]
+            diagnostic = f"CDP reachable: {len(targets)} targets, {len(local)} local pages"
+            if len(local) == 1:
+                if browser is None or not browser.is_connected():
+                    browser = playwright.chromium.connect_over_cdp(endpoint, timeout=5000)
+                pages = [p for ctx in browser.contexts for p in ctx.pages if is_local_page(p.url)]
+                diagnostic += f", {len(pages)} attached local pages"
+                if len(pages) == 1:
+                    pages[0].locator(".app-shell").wait_for(timeout=60000)
+                    return browser, pages[0]
+        except Exception as exc:
+            diagnostic = f"{diagnostic.split(';', 1)[0]}; {type(exc).__name__}"
+        time.sleep(0.5)
+    raise RuntimeError(f"Real installed WebView2 did not expose its GUI ({diagnostic})")
 
 
 def backend(page, stage, scratch):
@@ -272,11 +297,14 @@ def exercise(root, plan, report, sha):
         runtime, executable = native.windows_install(root / "previous", destination, OLD)
         old_digest = native.digest(executable)
         native.require(not pids(executable), "Installer unexpectedly started Axon")
-        env = {**os.environ, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS":
-               f"--remote-debugging-port={DEBUG_PORT} --remote-debugging-address=127.0.0.1",
-               "AXON_EMBED_ALLOW_DOWNLOAD": "0", "AXON_DISABLE_MODEL_SETTINGS": "1",
+        with socket.socket() as probe:
+            probe.settimeout(1)
+            native.require(probe.connect_ex(("127.0.0.1", DEBUG_PORT)) != 0,
+                           "Fixture debugging port already in use")
+        env = {**os.environ, "AXON_EMBED_ALLOW_DOWNLOAD": "0", "AXON_DISABLE_MODEL_SETTINGS": "1",
                "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
                "NO_PROXY": "127.0.0.1,localhost"}
+        env.pop("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", None)
         # Never inherit credentials from a runner environment.
         for key in list(env):
             if key.endswith(("_API_KEY", "_TOKEN", "_PRIVATE_KEY", "_PRIVATE_KEY_PASSWORD")):
@@ -286,7 +314,7 @@ def exercise(root, plan, report, sha):
             process = subprocess.Popen([str(executable)], env=env, cwd=destination,
                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             try:
-                browser, page = connect_page(playwright)
+                browser, page = connect_page(playwright, process)
                 ready(page)
                 first = backend(page, runtime, scratch)
                 workspace = data / "workspace"

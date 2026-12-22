@@ -22,8 +22,10 @@ to a loopback HTTP server in those fixture worktrees, and never enables
 insecure transport or remote debugging in a production build. Linux
 independently checks both fixture signatures and signed versions; a fresh
 Windows hosted VM installs the prior fixture, attaches to its actual WebView2
-through process-local CDP and exercises UI buttons and consent without mocking
-native commands. It tests full-byte tampering, signed-version mismatch,
+through loopback-only CDP configured via Tauri WebView environment options
+(not an environment override that elevated WebView2 can ignore). Startup
+checks the port, process exit and exact local page origin without logging
+credentials. It exercises UI buttons and consent without mocking native commands. It tests full-byte tampering, signed-version mismatch,
 interrupted transfer, valid signed install, automatic restart (no manual
 launch), downgrade and wrong Windows channel rejection, and retained
 workspace, SQL checkpoint, artifact, SSH identities and audit history.

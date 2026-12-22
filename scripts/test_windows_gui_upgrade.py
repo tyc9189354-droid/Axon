@@ -59,13 +59,25 @@ class GuiPolicyTests(unittest.TestCase):
         root = self.root / "worktree"
         (root / "src-tauri/src").mkdir(parents=True)
         config = root / "src-tauri/tauri.conf.json"
-        config.write_text(json.dumps({"identifier": "com.axon.studio"}))
+        config.write_text(json.dumps({"identifier": "com.axon.studio",
+            "app": {"windows": [{"label": "main", "title": "Axon"}]}}))
         path = root / "src-tauri/src/updater.rs"
         path.write_text(build.GITHUB_ENDPOINT + "\n" + build.WINDOWS_ENDPOINT + "\n" + build.ASSET_PREFIX)
         build.patch_fixture(root, candidate=True)
         self.assertEqual(json.loads(config.read_text())["identifier"], build.IDENTIFIER)
+        self.assertEqual(json.loads(config.read_text())["app"]["windows"],
+                         [{"label": "main", "title": "Axon", "additionalBrowserArgs": build.DEBUG_ARGS}])
+        self.assertNotIn("additionalBrowserArgs", (Path(__file__).resolve().parents[1] /
+                         "src-tauri/tauri.conf.json").read_text())
         self.assertNotIn("https://", path.read_text())
         self.assertEqual(path.read_text().count(build.LOOPBACK), 3)
+
+    def test_cdp_origin_is_exact(self):
+        for url in ("http://tauri.localhost/", "tauri://localhost/index.html"):
+            self.assertTrue(gui.is_local_page(url))
+        for url in ("http://tauri.localhost.evil/", "http://tauri.localhost:80/",
+                    "http://tauri.localhost@evil/", "https://tauri.localhost/", "about:blank"):
+            self.assertFalse(gui.is_local_page(url))
 
     def test_workflows_require_gui_and_protected_publisher(self):
         root = Path(__file__).resolve().parents[1]

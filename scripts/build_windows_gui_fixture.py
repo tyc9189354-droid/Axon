@@ -19,6 +19,8 @@ from verify_native_upgrade import stage_platform
 
 ROOT = Path(__file__).resolve().parents[1]
 LOOPBACK = "http://127.0.0.1:18765/"
+DEBUG_PORT = 18766
+DEBUG_ARGS = f"--remote-debugging-port={DEBUG_PORT} --remote-debugging-address=127.0.0.1"
 IDENTIFIER = "com.axon.studio.guiqa"
 OLD, NEW = "0.1.1", "0.2.0"
 GITHUB_ENDPOINT = "https://github.com/tyc9189354-droid/Axon/releases/latest/download/latest.json"
@@ -47,6 +49,13 @@ def patch_fixture(root, *, candidate):
     config = json.loads(config_path.read_text(encoding="utf-8"))
     if config["identifier"] != "com.axon.studio":
         raise ValueError("Unexpected production application identifier")
+    windows = config["app"]["windows"]
+    if (len(windows) != 1 or windows[0].get("label") != "main"
+            or "additionalBrowserArgs" in windows[0]):
+        raise ValueError("Unexpected production WebView configuration")
+    # WebView2 can ignore environment overrides on elevated hosted runners.
+    # Use its environment-options API via Tauri, only in detached fixtures.
+    windows[0]["additionalBrowserArgs"] = DEBUG_ARGS
     config["identifier"] = IDENTIFIER
     config_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
     path = root / "src-tauri/src/updater.rs"
