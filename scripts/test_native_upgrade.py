@@ -131,14 +131,20 @@ class NativeUpgradeTest(unittest.TestCase):
             upgrade.stage_platform(bundle.parent, "0.1.0", output, "windows-x64")
 
     def test_native_test_cannot_run_on_local_or_self_hosted_runner(self):
-        for actions, runner in [("false", "github-hosted"), ("true", "self-hosted"), ("", "")]:
-            with patch.dict(os.environ, {"GITHUB_ACTIONS": actions, "RUNNER_ENVIRONMENT": runner,
+        with patch.object(upgrade.sys, "platform", "win32"):
+            for actions, runner in [("false", "github-hosted"), ("true", "self-hosted"), ("", "")]:
+                with patch.dict(os.environ, {"GITHUB_ACTIONS": actions, "RUNNER_ENVIRONMENT": runner,
+                                             "RUNNER_TEMP": str(self.root)}, clear=True):
+                    with self.assertRaisesRegex(ValueError, "disposable GitHub-hosted"):
+                        upgrade.hosted_root()
+            with patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted",
                                          "RUNNER_TEMP": str(self.root)}, clear=True):
-                with self.assertRaisesRegex(ValueError, "disposable GitHub-hosted"):
-                    upgrade.hosted_root()
-        with patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted",
-                                     "RUNNER_TEMP": str(self.root)}, clear=True):
-            self.assertEqual(upgrade.hosted_root(), self.root.resolve())
+                self.assertEqual(upgrade.hosted_root(), self.root.resolve())
+        with patch.object(upgrade.sys, "platform", "darwin"):
+            for runner in ("github-hosted", "self-hosted"):
+                with patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": runner,
+                                             "RUNNER_TEMP": str(self.root)}, clear=True):
+                    self.assertEqual(upgrade.hosted_root(), self.root.resolve())
 
     def test_archive_rejects_absolute_and_escaping_members(self):
         archive = self.root / "archive.tar.gz"

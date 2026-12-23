@@ -1,0 +1,221 @@
+name: Axon macOS signed stable channel
+
+on:
+  push:
+    branches: [main]
+    paths: ["src-tauri/tauri.conf.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    name: Signed macOS candidate
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.AXON_MACOS_STABLE_RELEASE_ENABLED == '1')
+    environment: desktop-signing
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install build tools
+        run: |
+          python3 -m pip install uv
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=high
+          rustup update stable
+      - name: Prepare and verify portable runtime
+        run: |
+          python3 scripts/prepare_desktop_runtime.py
+          python3 scripts/smoke_installer_runtime.py
+      - name: Embed public verification key
+        env:
+          AXON_UPDATER_PUBLIC_KEY: ${{ vars.AXON_UPDATER_PUBLIC_KEY }}
+        run: python3 scripts/prepare_signed_updater.py --macos-channel
+      - name: Ad-hoc sign bundled macOS runtime
+        run: python3 scripts/macos_signing.py sign-runtime src-tauri/installer-runtime
+      - name: Generate platform icons
+        run: npm run tauri -- icon src-tauri/icons/icon.png --output src-tauri/icons
+      - name: Build signed update candidates
+        env:
+          AXON_SIGNED_UPDATER: '1'
+          AXON_MACOS_RELEASE_CHANNEL: '1'
+          VITE_AXON_GITHUB_CLIENT_ID: ${{ vars.AXON_GITHUB_CLIENT_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npm run tauri -- build --config src-tauri/tauri.signed.generated.json --bundles app,dmg
+      - name: Require complete signed installer and updater artifacts
+        run: python3 scripts/signed_release.py src-tauri/target/release/bundle --check-bundle macos-arm64
+      - name: Smoke-test payload copied from macOS disk image
+        shell: bash
+        run: |
+          set -eu
+          dmg=$(find src-tauri/target/release/bundle/dmg -name '*.dmg' -print -quit)
+          test -n "$dmg"
+          hdiutil verify "$dmg"
+          mount=$(mktemp -d)
+          destination=$(mktemp -d)
+          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mount"
+          trap 'hdiutil detach "$mount" || true; rm -rf "$mount" "$destination"' EXIT
+          ditto "$mount/Axon.app" "$destination/Axon.app"
+          python3 scripts/macos_signing.py verify-app "$destination/Axon.app"
+          python3 scripts/smoke_installer_runtime.py --runtime "$destination/Axon.app/Contents/Resources/installer-runtime"
+      - name: Upload signed macOS candidate
+        uses: actions/upload-artifact@v6
+        with:
+          name: signed-macos-raw
+          path: |
+            src-tauri/target/release/bundle/dmg/*.dmg
+            src-tauri/target/release/bundle/macos/*.app.tar.gz
+            src-tauri/target/release/bundle/macos/*.app.tar.gz.sig
+          if-no-files-found: error
+          compression-level: 0
+
+  verify:
+    name: Independently verify macOS signatures
+    needs: sign
+    environment: desktop-signing
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-macos-raw
+          path: signed-input
+      - name: Install independent minisign verifier
+        shell: bash
+        run: |
+          apt_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${apt_sources[@]}" -o APT::Update::Error-Mode=any update
+          sudo apt-get "${apt_sources[@]}" install -y minisign
+          command -v minisign
+      - name: Independently authenticate macOS candidate and previous release
+        env:
+          AXON_UPDATER_PUBLIC_KEY: ${{ vars.AXON_UPDATER_PUBLIC_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python scripts/macos_release.py stage signed-input signed-output
+          python scripts/macos_release.py fetch previous-stage
+          python scripts/verify_native_upgrade.py prepare --platform macos-arm64 --previous previous-stage --candidate signed-output --plan upgrade-plan.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: signed-macos-verified
+          path: signed-output/
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v6
+        with:
+          name: signed-macos-baseline
+          path: previous-stage/
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v6
+        with:
+          name: signed-macos-plan
+          path: upgrade-plan.json
+          if-no-files-found: error
+          compression-level: 0
+
+  native-upgrade:
+    name: Native signed macOS upgrade
+    needs: verify
+    environment: desktop-signing
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-macos-verified
+          path: signed-output
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-macos-baseline
+          path: previous-stage
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-macos-plan
+          path: .
+      - name: Install authenticated old version, replace, and recover real retained data
+        env:
+          AXON_UPDATER_PUBLIC_KEY: ${{ vars.AXON_UPDATER_PUBLIC_KEY }}
+        run: python3 scripts/verify_native_upgrade.py test --platform macos-arm64 --previous previous-stage --candidate signed-output --plan upgrade-plan.json --report upgrade-report.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: signed-macos-native-report
+          path: upgrade-report.json
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    name: Publish immutable macOS stable release
+    needs: [verify, native-upgrade]
+    if: github.ref == 'refs/heads/main' && vars.AXON_MACOS_STABLE_RELEASE_ENABLED == '1' && vars.AXON_MACOS_UPDATER_ACCEPTED_SHA == github.sha
+    environment: desktop-signing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: axon-macos-stable-publication
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-macos-verified
+          path: signed-output
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-macos-baseline
+          path: previous-stage
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-macos-plan
+          path: .
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-macos-native-report
+          path: .
+      - name: Install independent minisign verifier
+        shell: bash
+        run: |
+          apt_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${apt_sources[@]}" -o APT::Update::Error-Mode=any update
+          sudo apt-get "${apt_sources[@]}" install -y minisign
+          command -v minisign
+      - name: Check exact source, native report, signatures and publish macOS only
+        env:
+          AXON_UPDATER_PUBLIC_KEY: ${{ vars.AXON_UPDATER_PUBLIC_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          AXON_MACOS_STABLE_RELEASE_ENABLED: ${{ vars.AXON_MACOS_STABLE_RELEASE_ENABLED }}
+          AXON_MACOS_UPDATER_ACCEPTED_SHA: ${{ vars.AXON_MACOS_UPDATER_ACCEPTED_SHA }}
+        run: python scripts/macos_release.py publish signed-output previous-stage upgrade-plan.json upgrade-report.json

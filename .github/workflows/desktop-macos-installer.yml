@@ -1,0 +1,116 @@
+name: Axon macOS desktop installer
+
+on:
+  push:
+    branches: [main, installer-validation, release-validation, release-auto-validation, phase13-validation, phase14-validation]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: package (self-hosted macOS, dmg, macos-arm64)
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 45
+    concurrency:
+      group: axon-macos-preview-build-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install build tools
+        run: |
+          python3 -m pip install uv
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=high
+          rustup update stable
+      - name: Prepare and smoke-test bundled backend
+        run: |
+          python3 scripts/prepare_desktop_runtime.py
+          python3 scripts/smoke_installer_runtime.py
+      - name: Ad-hoc sign bundled macOS runtime
+        run: python3 scripts/macos_signing.py sign-runtime src-tauri/installer-runtime
+      - name: Generate platform icons
+        run: npm run tauri -- icon src-tauri/icons/icon.png --output src-tauri/icons
+      - name: Build native installer
+        env:
+          VITE_AXON_GITHUB_CLIENT_ID: ${{ vars.AXON_GITHUB_CLIENT_ID }}
+        run: npm run tauri -- build --config src-tauri/tauri.installer.conf.json --bundles dmg
+      - name: Smoke-test payload copied from macOS disk image
+        shell: bash
+        run: |
+          set -eu
+          dmg=$(find src-tauri/target/release/bundle/dmg -name '*.dmg' -print -quit)
+          test -n "$dmg"
+          hdiutil verify "$dmg"
+          mount=$(mktemp -d)
+          destination=$(mktemp -d)
+          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mount"
+          trap 'hdiutil detach "$mount" || true; rm -rf "$mount" "$destination"' EXIT
+          ditto "$mount/Axon.app" "$destination/Axon.app"
+          python3 scripts/macos_signing.py verify-app "$destination/Axon.app"
+          python3 scripts/smoke_installer_runtime.py --runtime "$destination/Axon.app/Contents/Resources/installer-runtime"
+      - name: Upload installer
+        uses: actions/upload-artifact@v6
+        with:
+          name: Axon-macos-arm64
+          path: src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+
+  distribution:
+    name: Verify macOS distribution assets
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: Axon-macos-arm64
+          path: release-input/Axon-macos-arm64
+      - name: Prepare exact macOS installer asset and SHA-256 manifest
+        run: python3 scripts/desktop_release.py prepare release-input release-output --platform macos-arm64
+      - uses: actions/upload-artifact@v6
+        with:
+          name: desktop-macos-release-files
+          path: release-output/
+          if-no-files-found: error
+          compression-level: 0
+
+  publish-preview:
+    name: Publish immutable macOS preview from main
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: distribution
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: axon-macos-preview-${{ github.sha }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: desktop-macos-release-files
+          path: release-output
+      - name: Gate and publish macOS desktop preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/desktop_release.py publish release-output --platform macos-arm64

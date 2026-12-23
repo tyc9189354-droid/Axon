@@ -12,13 +12,19 @@ permissions:
 
 jobs:
   backend:
-    name: Backend and security (${{ matrix.os }})
+    name: Backend and security (${{ matrix.label }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-15]
+        include:
+          - label: ubuntu-latest
+            os: ubuntu-latest
+          - label: windows-latest
+            os: windows-latest
+          - label: macos
+            os: [self-hosted, macOS, ARM64]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -61,13 +67,17 @@ jobs:
       - run: npm run build
 
   desktop:
-    name: Tauri shell (${{ matrix.os }})
+    name: Tauri shell (${{ matrix.label }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-15]
+        include:
+          - label: windows-latest
+            os: windows-latest
+          - label: macos
+            os: [self-hosted, macOS, ARM64]
     steps:
       - uses: actions/checkout@v6
         with:

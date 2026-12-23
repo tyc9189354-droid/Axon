@@ -20,7 +20,7 @@ jobs:
         include:
           - os: windows-latest
             arch: windows-x64
-          - os: macos-15
+          - os: [self-hosted, macOS, ARM64]
             arch: macos-arm64
     steps:
       - uses: actions/checkout@v6
@@ -94,7 +94,7 @@ jobs:
         include:
           - os: windows-latest
             arch: windows-x64
-          - os: macos-15
+          - os: [self-hosted, macOS, ARM64]
             arch: macos-arm64
     steps:
       - uses: actions/checkout@v6

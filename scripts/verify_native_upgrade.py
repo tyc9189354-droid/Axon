@@ -194,10 +194,13 @@ def check_plan(plan, previous, candidate, key, arch=None):
 
 
 def hosted_root():
-    # Native installers touch registry/OS state. Never run on a local or
-    # self-hosted device; hosted runners are disposable.
+    # Windows installers touch registry/OS state and require a disposable
+    # GitHub-hosted runner. macOS upgrade tests only extract Axon.app into an
+    # isolated RUNNER_TEMP directory with a temporary HOME, so self-hosted macOS
+    # runners are also permitted.
+    allowed_envs = {"github-hosted", "self-hosted"} if sys.platform == "darwin" else {"github-hosted"}
     require(os.environ.get("GITHUB_ACTIONS") == "true" and
-            os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted",
+            os.environ.get("RUNNER_ENVIRONMENT") in allowed_envs,
             "Native upgrade testing requires a disposable GitHub-hosted runner")
     value = os.environ.get("RUNNER_TEMP")
     require(value and Path(value).is_absolute(), "Expected absolute hosted runner temp path")
