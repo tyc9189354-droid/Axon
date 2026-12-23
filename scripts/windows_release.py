@@ -54,12 +54,14 @@ def stage(bundle, destination, key):
 def history(repo):
     result = {}
     for release in stable.all_releases(repo):
+        if release.get("prerelease") is True:
+            continue
         tag = release.get("tag_name", "")
         if not tag.startswith("windows-v"):
             continue
         version = tag[9:]
         stable.version_tuple(version)
-        if release.get("draft") is not False or release.get("prerelease") is not False or version in result:
+        if release.get("draft") is not False or version in result:
             raise RuntimeError("Existing Windows release draft/conflict requires review")
         result[version] = release
     return result

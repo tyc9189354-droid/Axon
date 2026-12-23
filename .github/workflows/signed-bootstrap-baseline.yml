@@ -39,7 +39,7 @@ jobs:
           - os: windows-latest
             arch: windows-x64
             bundle: nsis
-          - os: macos-15
+          - os: [self-hosted, macOS, ARM64]
             arch: macos-arm64
             bundle: 'app,dmg'
     runs-on: ${{ matrix.os }}

@@ -153,6 +153,33 @@ class DesktopReleaseTests(unittest.TestCase):
                 with self.assertRaises(TimeoutError):
                     release.wait_for_checks("owner/repo", "a"*40)
 
+    def test_decoupled_platform_previews_use_isolated_tags_and_assets(self):
+        sha = "a"*40
+        for platform, expected_prefix, expected_file in (
+            ("windows-x64", "windows-v", "Axon-windows-x64.exe"),
+            ("macos-arm64", "macos-v", "Axon-macos-arm64.dmg"),
+        ):
+            with self.subTest(platform=platform), tempfile.TemporaryDirectory() as tmp:
+                source, dest = self.fixtures(Path(tmp))
+                release.prepare(source, dest, platform)
+                self.assertEqual({p.name for p in dest.iterdir()}, {expected_file, "SHA256SUMS.txt"})
+                tag = release.release_tag(sha, platform)
+                self.assertTrue(tag.startswith(expected_prefix))
+                env = {"GITHUB_REPOSITORY": "owner/repo", "GITHUB_SHA": sha,
+                       "GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/heads/main"}
+                missing = CompletedProcess([], 1, "", "HTTP 404")
+                ok = CompletedProcess([], 0, "", "")
+                with patch.dict(os.environ, env), \
+                     patch.object(release, "gh", side_effect=[missing, missing, ok, ok]) as gh, \
+                     patch.object(release, "wait_for_checks") as checks, \
+                     patch.object(release, "checked_api", return_value={
+                         "status": "identical", "merge_base_commit": {"sha": sha}}):
+                    release.publish(dest, platform)
+                    checks.assert_called_once_with("owner/repo", sha, platform)
+                    create = gh.call_args_list[2].args
+                    self.assertEqual(create[:3], ("release", "create", tag))
+                    self.assertIn(str(dest / expected_file), create)
+
 
 if __name__ == "__main__":
     unittest.main()

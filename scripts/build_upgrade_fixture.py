@@ -24,8 +24,9 @@ def run(*args, env=None, quiet=False):
 
 
 def main():
+    allowed_envs = {"github-hosted", "self-hosted"} if sys.platform == "darwin" else {"github-hosted"}
     if (os.environ.get("GITHUB_ACTIONS") != "true"
-            or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted"
+            or os.environ.get("RUNNER_ENVIRONMENT") not in allowed_envs
             or os.environ.get("GITHUB_REF") != "refs/heads/phase14-validation"):
         raise RuntimeError("Disposable upgrade builds are restricted to the validation runner.")
     platform = sys.argv[1]

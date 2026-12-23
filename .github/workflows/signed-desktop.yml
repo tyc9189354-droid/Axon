@@ -1,12 +1,8 @@
 name: Axon signed updater preparation
 
-# Protected signing is isolated from ordinary CI. Manual candidate builds
-# remain available; main-push builds are opt-in and publication is gated.
+# Protected dual-platform signing is retained for manual candidate builds only.
+# Automatic stable release channels are decoupled into signed-windows.yml and signed-macos.yml.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "src-tauri/tauri.conf.json"
   workflow_dispatch:
 
 permissions:
@@ -24,7 +20,7 @@ jobs:
           - os: windows-latest
             bundle: nsis
             arch: windows-x64
-          - os: macos-15
+          - os: [self-hosted, macOS, ARM64]
             bundle: 'app,dmg'
             arch: macos-arm64
     runs-on: ${{ matrix.os }}
@@ -174,7 +170,7 @@ jobs:
         include:
           - os: windows-latest
             arch: windows-x64
-          - os: macos-15
+          - os: [self-hosted, macOS, ARM64]
             arch: macos-arm64
     steps:
       - uses: actions/checkout@v6
