@@ -1,0 +1,10 @@
+.venv/
+checkpoints/
+data_cache/
+__pycache__/
+*.py[cod]
+*$py.class
+*.pt
+*.pth
+*.safetensors
+.pytest_cache/
